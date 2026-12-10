@@ -1,2 +1,7 @@
 node_modules
 dist
+
+# Local marketplace database
+data/*.db
+data/*.db-shm
+data/*.db-wal
