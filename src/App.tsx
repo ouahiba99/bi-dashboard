@@ -25,7 +25,7 @@ const formatMeasure = (product: Product) => {
   if (measurement.kind === "price" || measurement.kind === "crypto_price" || measurement.kind === "market_cap" || measurement.kind === "market_volume") {
     return new Intl.NumberFormat(undefined, { style: "currency", currency: measurement.currency, maximumFractionDigits: 2 }).format(measurement.value);
   }
-  if (measurement.kind === "package_quantity") return `${measurement.value.toLocaleString()} ${measurement.unit ?? ""}`.trim();
+  if (measurement.kind === "package_quantity") return `${measurement.value.toLocaleString()} ${measurement.unit ?? "unit unavailable"}`;
   if (measurement.kind === "circulating_supply") return `${measurement.value.toLocaleString()} ${measurement.unit}`;
   return measurement.value.toLocaleString();
 };
@@ -133,14 +133,14 @@ export default function App() {
       return present.length ? present.reduce((sum, value) => sum + value, 0) / present.length : null;
     };
     const rating = average(visibleProducts.map((p) => source === "openfood" ? p.nutritionScore : p.rating));
-    const measureUnits = new Set(visibleProducts.map((p) => {
-      const measurement = primaryMeasure(p);
-      if (!measurement) return null;
+    const primaryMeasurements = visibleProducts.map(primaryMeasure).filter((measurement) => measurement !== null);
+    const hasUnspecifiedUnit = primaryMeasurements.some((measurement) => "unit" in measurement && !measurement.unit);
+    const measureUnits = new Set(primaryMeasurements.map((measurement) => {
       if ("currency" in measurement) return measurement.currency;
       if ("unit" in measurement) return measurement.unit;
       return measurement.kind;
-    }).filter((unit) => unit !== null));
-    const measureValues = measureUnits.size <= 1
+    }));
+    const measureValues = !hasUnspecifiedUnit && measureUnits.size <= 1
       ? visibleProducts.map((p) => primaryMeasure(p)?.value ?? null)
       : [];
     const price = average(measureValues);
@@ -171,10 +171,12 @@ export default function App() {
     const measured = visibleProducts.filter((p) => primaryMeasure(p) !== null);
     const firstMeasurement = measured.map(primaryMeasure).find((measurement) => measurement?.kind === "package_quantity");
     const comparable = firstMeasurement?.kind === "package_quantity"
-      ? measured.filter((p) => {
-        const measurement = primaryMeasure(p);
-        return measurement?.kind === "package_quantity" && measurement.unit === firstMeasurement.unit;
-      })
+      ? firstMeasurement.unit
+        ? measured.filter((p) => {
+            const measurement = primaryMeasure(p);
+            return measurement?.kind === "package_quantity" && measurement.unit === firstMeasurement.unit;
+          })
+        : []
       : measured;
     return [...comparable].sort((a, b) => (primaryMeasure(b)?.value ?? 0) - (primaryMeasure(a)?.value ?? 0)).slice(0, 8);
   }, [visibleProducts]);
