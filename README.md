@@ -16,7 +16,7 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 
 ### Business Intelligence
 - KPI cards for matching records, average price, rating, and review activity.
-- ECharts visualizations for price, category, and rating analysis.
+- ECharts visualizations for value comparison, category distribution, and rating-score distribution.
 - Median-measure calculations and category-count analysis.
 - Product details table.
 - Source-aware measures, currencies, and units.

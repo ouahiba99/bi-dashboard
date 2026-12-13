@@ -1,4 +1,4 @@
-import type { EChartsOption } from "echarts";
+import type { EChartsOption, ECharts } from "echarts";
 import { BarChart, LineChart, PieChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import * as echarts from "echarts/core";
@@ -8,17 +8,28 @@ import { useEffect, useRef } from "react";
 echarts.use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
 export function EChart({ option, label }: { option: EChartsOption; label: string }) {
-  const el = useRef<HTMLDivElement>(null);
-  const chart = useRef<echarts.ECharts>();
+  const elementRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<ECharts | null>(null);
+
   useEffect(() => {
-    const instance = echarts.init(el.current!);
-    chart.current = instance;
+    const element = elementRef.current;
+    if (!element) return;
+
+    const instance = echarts.init(element);
+    chartRef.current = instance;
     const observer = new ResizeObserver(() => instance.resize());
-    observer.observe(el.current!);
+    observer.observe(element);
+
     return () => {
       observer.disconnect();
-      chart.dispose();
+      instance.dispose();
+      if (chartRef.current === instance) chartRef.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    chartRef.current?.setOption(option, { notMerge: true });
   }, [option]);
-  return <div ref={el} className="chart" role="img" aria-label={label} />;
+
+  return <div ref={elementRef} className="chart" role="img" aria-label={label} />;
 }
