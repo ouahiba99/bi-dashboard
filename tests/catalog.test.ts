@@ -159,3 +159,31 @@ test("already-aborted catalog requests do not start network activity", async () 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("one cancelled consumer does not interrupt another consumer's shared request", async () => {
+  const originalFetch = globalThis.fetch;
+  let networkSignal: AbortSignal | undefined;
+  let resolveResponse: ((response: Response) => void) | undefined;
+  globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => {
+    networkSignal = init?.signal ?? undefined;
+    return new Promise<Response>((resolve) => { resolveResponse = resolve; });
+  }) as typeof fetch;
+
+  try {
+    const firstController = new AbortController();
+    const secondController = new AbortController();
+    const options = { category: "All categories", limit: 1 };
+    const first = fetchCatalog("dummy", "shared-abort-regression", { ...options, signal: firstController.signal });
+    const second = fetchCatalog("dummy", "shared-abort-regression", { ...options, signal: secondController.signal });
+
+    firstController.abort();
+    await assert.rejects(first, { name: "AbortError" });
+    assert.equal(networkSignal?.aborted, false);
+
+    resolveResponse?.(new Response(JSON.stringify({ products: [] }), { status: 200 }));
+    assert.deepEqual(await second, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
