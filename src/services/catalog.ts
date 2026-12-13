@@ -387,8 +387,7 @@ export function fetchCatalog(source: Source, query: string, options: FetchOption
 }
 
 export function clearCatalogRequest(key: string) {
-  const request = inFlightRequests.get(key);
-  if (request) request.controller.abort();
+  // The active effect owns cancellation; this only prevents future callers from reusing it.
   inFlightRequests.delete(key);
 }
 
