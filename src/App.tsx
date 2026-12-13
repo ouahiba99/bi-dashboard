@@ -108,7 +108,7 @@ export default function App() {
     if (sort === "price-high") return [...filtered].sort((a, b) => (primaryMeasure(b)?.value ?? Number.NEGATIVE_INFINITY) - (primaryMeasure(a)?.value ?? Number.NEGATIVE_INFINITY));
     if (sort === "rating") {
       const gradeRank = { e: 1, d: 2, c: 3, b: 4, a: 5 } as const;
-      return [...filtered].sort((a, b) => (source === "openfood" ? gradeRank[b.nutritionGrade ?? "e"] : b.rating ?? -1) - (source === "openfood" ? gradeRank[a.nutritionGrade ?? "e"] : a.rating ?? -1));
+      return [...filtered].sort((a, b) => (source === "openfood" ? (b.nutritionGrade ? gradeRank[b.nutritionGrade] : -1) : b.rating ?? -1) - (source === "openfood" ? (a.nutritionGrade ? gradeRank[a.nutritionGrade] : -1) : a.rating ?? -1));
     }
     if (sort === "reviews") return [...filtered].sort((a, b) => (b.reviews ?? b.ratingCount ?? b.salesCount ?? b.scanCount ?? -1) - (a.reviews ?? a.ratingCount ?? a.salesCount ?? a.scanCount ?? -1));
     if (sort === "quality") return [...filtered].sort((a, b) => (b.qualityScore ?? 0) - (a.qualityScore ?? 0));
@@ -205,7 +205,7 @@ export default function App() {
       const grades = ["a", "b", "c", "d", "e", "unknown"] as const;
       return grades.map((grade) => ({
         label: grade === "unknown" ? "Unknown" : grade.toUpperCase(),
-        count: visibleProducts.filter((product) => grade === "unknown" ? product.nutritionGrade === null : product.nutritionGrade === grade).length,
+        count: visibleProducts.filter((product) => grade === "unknown" ? product.nutritionGrade == null : product.nutritionGrade === grade).length,
       }));
     }
     const bucketCount = 5;
