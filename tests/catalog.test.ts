@@ -183,6 +183,7 @@ test("one cancelled consumer does not interrupt another consumer's shared reques
 
     resolveResponse?.(new Response(JSON.stringify({ products: [] }), { status: 200 }));
     assert.deepEqual(await second, []);
+    assert.equal(networkSignal?.aborted, false);
   } finally {
     globalThis.fetch = originalFetch;
   }
