@@ -79,7 +79,7 @@ export default function App() {
       setProducts(getFallback(source, submitted));
       setIsFallback(true);
       setLatency(Math.round(performance.now() - started));
-      setError(`${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing an offline snapshot.`);
+      setError(`${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing offline sample data.`);
     }).finally(() => active && setLoading(false));
 
     return () => { active = false; };
@@ -248,7 +248,7 @@ export default function App() {
     <main className="dashboard">
       <header className="topbar">
         <div className="brand"><div className="brand-mark">B</div><span>BI<span>dash</span></span></div>
-        <div className={`live ${isFallback ? "fallback" : ""}`}><i /> {loading ? "Loading data" : isFallback ? "Offline snapshot" : cacheHit ? "Cached data" : "Live data"}</div>
+        <div className={`live ${isFallback ? "fallback" : ""}`}><i /> {loading ? "Loading data" : isFallback ? "Offline sample data" : cacheHit ? "Cached data" : "Live data"}</div>
       </header>
 
       <section className="toolbar">
@@ -279,7 +279,7 @@ export default function App() {
           <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}><option value="All categories">All categories</option>{categoryOptions.filter((value) => value !== "All categories").map((value) => <option key={value} value={value}>{humanize(value)}</option>)}</select></label>
           <label>Tag<select value={tag} onChange={(e) => setTag(e.target.value)}><option value="All tags">All tags</option>{tagOptions.filter((value) => value !== "All tags").map((value) => <option key={value} value={value}>{humanize(value)}</option>)}</select></label>
           <label>Sort<select value={sort} onChange={(e) => setSort(e.target.value)}><option value="relevance">Relevance</option><option value="price-low">{sourceMetadata[source].measureLabel}: low to high</option><option value="price-high">{sourceMetadata[source].measureLabel}: high to low</option><option value="rating">{source === "openfood" ? "Highest nutrition score" : "Highest rating"}</option><option value="reviews">{source === "openfood" ? "Most scans" : source === "mercadolibre" ? "Most sold" : "Most reviews / ratings"}</option><option value="quality">Highest quality</option></select></label>
-          <label>{source === "openfood" ? "Minimum nutrition score" : "Minimum rating"}<select value={minRating} onChange={(e) => setMinRating(Number(e.target.value))}><option value={0}>Any score</option><option value={3}>3+</option><option value={4}>4+</option><option value={4.5}>4.5+</option></select></label>
+          <label>{source === "openfood" ? "Minimum nutrition score" : "Minimum rating"}<select disabled={source === "mercadolibre" || source === "platzi" || source === "coingecko"} value={minRating} onChange={(e) => setMinRating(Number(e.target.value))}><option value={0}>Any score</option><option value={3}>3+</option><option value={4}>4+</option><option value={4.5}>4.5+</option></select></label>
           <label>Results<select value={limit} onChange={(e) => setLimit(Number(e.target.value))}><option value={10}>10</option><option value={30}>30</option><option value={50}>50</option><option value={100}>100</option></select></label>
           <button type="button" className="reset" onClick={() => { setCategory("All categories"); setTag("All tags"); setSort("relevance"); setMinRating(0); setLimit(30); }}>Reset</button>
           <button type="button" className="export" onClick={exportVisibleRecords} disabled={loading || visibleProducts.length === 0}>Export CSV</button>
@@ -303,7 +303,7 @@ export default function App() {
         <section className="kpis">
           <article><div className="kpi-icon blue"><Icon name="grid" /></div><div><p>Matching products</p><strong>{loading ? "—" : metrics.count}</strong><small>from selected source</small></div></article>
           <article><div className="kpi-icon violet"><Icon name="trend" /></div><div><p>{sourceMetadata[source].measureLabel}</p><strong>{loading ? "—" : metrics.price === null ? "—" : source === "openfood" ? metrics.price.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.price) : metrics.price.toLocaleString()}</strong><small>{"average of the displayed measurement"}</small></div></article>
-          <article><div className="kpi-icon green"><Icon name="star" /></div><div><p>{source === "openfood" ? "Nutrition score" : source === "coingecko" || source === "platzi" || source === "mercadolibre" ? "Rating unavailable" : "Average rating"}</p><strong>{loading ? "—" : (metrics.rating?.toFixed(1) ?? "—")}{source !== "openfood" && <em>/5</em>}</strong><small>customer score</small></div></article>
+          <article><div className="kpi-icon green"><Icon name="star" /></div><div><p>{source === "openfood" ? "Nutrition score" : source === "coingecko" || source === "platzi" || source === "mercadolibre" ? "Rating unavailable" : "Average rating"}</p><strong>{loading ? "—" : (metrics.rating?.toFixed(1) ?? "—")}{source !== "openfood" && <em>/5</em>}</strong><small>{source === "openfood" ? "Mapped from source Nutri-Score grade" : source === "coingecko" || source === "platzi" || source === "mercadolibre" ? "Not provided by this source" : "Source-provided customer rating"}</small></div></article>
           <article><div className="kpi-icon orange"><Icon name="box" /></div><div><p>{source === "openfood" ? "Scan activity" : source === "coingecko" ? "Average market capitalization (USD)" : source === "mercadolibre" ? "Sales count" : "Review volume"}</p><strong>{loading ? "—" : source === "coingecko" ? (metrics.marketCap === null ? "—" : money(metrics.marketCap)) : metrics.reviews.toLocaleString()}</strong><small>total signals</small></div></article>
         </section>
 
