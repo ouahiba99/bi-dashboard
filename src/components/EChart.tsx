@@ -1,4 +1,4 @@
-import type { EChartsOption, ECharts } from "echarts";
+import type { EChartsOption } from "echarts";
 import { BarChart, LineChart, PieChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import * as echarts from "echarts/core";
@@ -9,7 +9,7 @@ echarts.use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, Tool
 
 export function EChart({ option, label }: { option: EChartsOption; label: string }) {
   const elementRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<ECharts | null>(null);
+  const chartRef = useRef<ReturnType<typeof echarts.init> | null>(null);
 
   useEffect(() => {
     const element = elementRef.current;
