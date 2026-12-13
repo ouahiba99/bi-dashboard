@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeCatalog } from "../src/services/catalog.ts";
+import { mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
 import { isValidMeasurement } from "../src/domain/catalog.ts";
 
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -56,17 +56,17 @@ test("publication year is not represented as a retail price", () => {
   assert.equal(book.ratingCount, 120);
 });
 
-test("food package quantity and nutrition score are separate from price and rating", () => {
+test("food package quantity and categorical Nutri-Score grade stay separate from price and rating", () => {
   const [food] = normalizeCatalog("openfood", [record({
     packageQuantity: { value: 500, unit: "g" },
-    nutritionScore: 8.1,
+    nutritionGrade: "A",
     scanCount: 25,
   }) as never]);
 
   assert.deepEqual(food.measurements, [{ kind: "package_quantity", value: 500, unit: "g" }]);
   assert.equal(food.price, null);
   assert.equal(food.rating, null);
-  assert.equal(food.nutritionScore, 8.1);
+  assert.equal(food.nutritionGrade, "a");
   assert.equal(food.scanCount, 25);
 });
 
@@ -98,4 +98,18 @@ test("measurement validation rejects negative values and missing units", () => {
   assert.equal(isValidMeasurement({ kind: "price", value: 1, currency: "USD" }), true);
   assert.equal(isValidMeasurement({ kind: "price", value: -1, currency: "USD" }), false);
   assert.equal(isValidMeasurement({ kind: "package_quantity", value: 500, unit: null }), false);
+});
+
+
+test("Nutri-Score normalization accepts only source grades A through E", () => {
+  assert.equal(normalizeNutritionGrade("A"), "a");
+  assert.equal(normalizeNutritionGrade("e"), "e");
+  assert.equal(normalizeNutritionGrade("unknown"), null);
+  assert.equal(normalizeNutritionGrade(null), null);
+});
+
+test("Mercado Libre brand comes only from an explicit BRAND attribute", () => {
+  assert.equal(mercadoLibreBrand([{ id: "BRAND", value_name: "Apple" }]), "Apple");
+  assert.equal(mercadoLibreBrand([{ id: "MODEL", value_name: "iPhone 15" }]), "Unknown brand");
+  assert.equal(mercadoLibreBrand(undefined), "Unknown brand");
 });
