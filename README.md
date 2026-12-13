@@ -278,7 +278,7 @@ Supported measurement kinds include:
 | `package_quantity` | Food package quantity | g, ml, kg |
 | `circulating_supply` | Circulating crypto supply | Tokens |
 
-Provider-specific fields remain nullable when a source does not supply them. Missing ratings, stock, review counts, discounts, or quantities are not converted into zero or estimated values.
+Provider-specific fields remain nullable when a source does not supply them. Missing ratings, stock, review counts, discounts, or quantities are not converted into zero or estimated values. Open Food Facts Nutri-Score is retained as its categorical source grade (A–E), never converted into an invented numeric score. Mercado Libre product brands are populated only from an explicit BRAND attribute; seller nicknames are not treated as brands.
 
 #### Provider measurement rules
 
@@ -289,7 +289,7 @@ Provider-specific fields remain nullable when a source does not supply them. Mis
 | Mercado Libre (Brazil) | Listing price (BRL) | Available quantity and sold quantity where supplied |
 | EscuelaJS / Platzi Store | Retail price (USD) | No assumed rating or inventory |
 | Open Library | Publication year | Rating and rating count when supplied |
-| Open Food Facts | Package quantity with unit | Nutri-Score mapping and scan count when supplied |
+| Open Food Facts | Package quantity with unit | Categorical Nutri-Score grade (A–E) and scan count when supplied |
 | CoinGecko | Crypto price (USD) | Market cap, market volume, circulating supply |
 | Makeup API | Retail price when supplied | Rating when supplied; no assumed inventory |
 
@@ -320,7 +320,7 @@ The dashboard uses a lightweight request-management strategy to improve performa
 | Category | Filter records by category |
 | Tags | Narrow results using normalized tags |
 | Sort | Order records by relevance, the selected measurement, ratings, or available source signals |
-| Minimum Rating | Filter by rating threshold when the selected source provides ratings |
+| Minimum Rating / Nutri-Score Grade | Filter by customer-rating threshold or source-reported Nutri-Score grade when available |
 | Result Limit | Configure the number of returned records |
 | Reset | Restore default dashboard filters |
 | Refresh | Retry the current live request |
