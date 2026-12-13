@@ -26,7 +26,7 @@ export type Product = {
   marketCap?: number | null;
   marketVolume?: number | null;
   circulatingSupply?: number | null;
-  nutritionScore?: number | null;
+  nutritionGrade?: "a" | "b" | "c" | "d" | "e" | null;
   scanCount?: number | null;
   salesCount?: number | null;
   ratingCount?: number | null;
@@ -66,7 +66,7 @@ const productSchema = z.object({
   marketCap: z.number().nullable(),
   marketVolume: z.number().nullable(),
   circulatingSupply: z.number().nullable(),
-  nutritionScore: z.number().nullable(),
+  nutritionGrade: z.enum(["a", "b", "c", "d", "e"]).nullable(),
   scanCount: z.number().nullable(),
   salesCount: z.number().nullable(),
   ratingCount: z.number().nullable(),
@@ -81,6 +81,19 @@ function optionalNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normalizeNutritionGrade(value: unknown): "a" | "b" | "c" | "d" | "e" | null {
+  const grade = String(value ?? "").trim().toLowerCase();
+  return grade === "a" || grade === "b" || grade === "c" || grade === "d" || grade === "e" ? grade : null;
+}
+
+function mercadoLibreBrand(attributes: any[] | undefined): string {
+  const brand = (attributes ?? []).find((attribute) =>
+    String(attribute.id ?? "").toUpperCase() === "BRAND" ||
+    String(attribute.name ?? "").trim().toLowerCase() === "brand"
+  );
+  return String(brand?.value_name ?? "").trim() || "Unknown brand";
 }
 
 export const sources = {
@@ -221,7 +234,7 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
       marketCap,
       marketVolume,
       circulatingSupply,
-      nutritionScore: finiteOrNull(record.nutritionScore),
+      nutritionGrade: normalizeNutritionGrade(record.nutritionGrade),
       scanCount: finiteOrNull(record.scanCount),
       salesCount: finiteOrNull(record.salesCount),
       ratingCount: finiteOrNull(record.ratingCount),
@@ -257,7 +270,7 @@ const adapters: Record<Source, (query: string, options: FetchOptions) => Promise
   },
   mercadolibre: async (query, options) => {
     const data = await (await fetchWithTimeout(`https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(query)}&limit=${options.limit}`)).json();
-    return (data.results ?? []).map((p: any) => ({ id: Number(String(p.id).replace(/\D/g, "").slice(-8)) || p.id?.length, name: p.title, brand: p.seller?.nickname || p.domain_id?.replace("MLB-", "") || "Marketplace seller", category: mercadoCategory(p.domain_id, p.title), tags: [...new Set([p.category_id, p.domain_id?.replace(/^MLB-/, ""), p.attributes?.[0]?.value_name, p.condition, p.shipping?.free_shipping ? "free-shipping" : null].filter(Boolean).map((tag: string) => tag.toLowerCase().replace(/[_-]+/g, " ").trim()))], price: optionalNumber(p.price), rating: null, stock: optionalNumber(p.available_quantity), reviews: null, salesCount: optionalNumber(p.sold_quantity), discount: p.original_price && p.price ? ((Number(p.original_price) - Number(p.price)) / Number(p.original_price)) * 100 : null, image: p.thumbnail, sourceUrl: p.permalink ?? null })).filter((p: Product) => options.category === "All categories" || p.category === options.category);
+    return (data.results ?? []).map((p: any) => ({ id: Number(String(p.id).replace(/\D/g, "").slice(-8)) || p.id?.length, name: p.title, brand: mercadoLibreBrand(p.attributes), category: mercadoCategory(p.domain_id, p.title), tags: [...new Set([p.category_id, p.domain_id?.replace(/^MLB-/, ""), p.attributes?.[0]?.value_name, p.condition, p.shipping?.free_shipping ? "free-shipping" : null].filter(Boolean).map((tag: string) => tag.toLowerCase().replace(/[_-]+/g, " ").trim()))], price: optionalNumber(p.price), rating: null, stock: optionalNumber(p.available_quantity), reviews: null, salesCount: optionalNumber(p.sold_quantity), discount: p.original_price && p.price ? ((Number(p.original_price) - Number(p.price)) / Number(p.original_price)) * 100 : null, image: p.thumbnail, sourceUrl: p.permalink ?? null })).filter((p: Product) => options.category === "All categories" || p.category === options.category);
   },
   platzi: async (query, options) => {
     const data = await (await fetchWithTimeout(`https://api.escuelajs.co/api/v1/products?offset=0&limit=${options.limit}`)).json();
@@ -294,7 +307,7 @@ const adapters: Record<Source, (query: string, options: FetchOptions) => Promise
   openfood: async (query, options) => {
     const category = options.category !== "All categories" ? `&tagtype_0=categories&tag_contains_0=contains&tag_0=${encodeURIComponent(options.category)}` : "";
     const data = await (await fetchWithTimeout(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=${options.limit}${category}`)).json();
-    return (data.products ?? []).map((p: any, i: number) => { const grade = String(p.nutriscore_grade || "unknown"); const gradeScore = ({ a: 9.2, b: 8.1, c: 7, d: 5.8, e: 4.2 } as Record<string, number>)[grade] ?? null; return { id: p.code ? Number(String(p.code).replace(/\D/g, "").slice(-8)) || i : i, name: p.product_name || p.generic_name || "Unnamed product", brand: p.brands || "Unknown brand", category: humanize((p.categories_tags ?? []).filter((tag: string) => /^en:/i.test(tag)).at(-1) || p.categories_tags?.[0] || p.categories || "Food"), tags: [...new Set([...(p.categories_tags ?? []), ...(p.labels_tags ?? [])].slice(0, 12).map((tag: string) => tag.replace(/^en:/, "").replace(/[_-]+/g, " ").toLowerCase()))], price: null, packageQuantity: p.product_quantity ? { value: Number.parseFloat(String(p.product_quantity).replace(",", ".")), unit: String(p.product_quantity).match(/[a-zA-Z]+/)?.[0] ?? null } : null, rating: null, stock: null, reviews: null, nutritionScore: gradeScore, scanCount: optionalNumber(p.unique_scans_n), discount: null, image: p.image_small_url, sourceUrl: p.url ?? (p.code ? `https://world.openfoodfacts.org/product/${p.code}` : null) }; });
+    return (data.products ?? []).map((p: any, i: number) => { const nutritionGrade = normalizeNutritionGrade(p.nutriscore_grade); return { id: p.code ? Number(String(p.code).replace(/\D/g, "").slice(-8)) || i : i, name: p.product_name || p.generic_name || "Unnamed product", brand: p.brands || "Unknown brand", category: humanize((p.categories_tags ?? []).filter((tag: string) => /^en:/i.test(tag)).at(-1) || p.categories_tags?.[0] || p.categories || "Food"), tags: [...new Set([...(p.categories_tags ?? []), ...(p.labels_tags ?? [])].slice(0, 12).map((tag: string) => tag.replace(/^en:/, "").replace(/[_-]+/g, " ").toLowerCase()))], price: null, packageQuantity: p.product_quantity ? { value: Number.parseFloat(String(p.product_quantity).replace(",", ".")), unit: String(p.product_quantity).match(/[a-zA-Z]+/)?.[0] ?? null } : null, rating: null, stock: null, reviews: null, nutritionGrade, scanCount: optionalNumber(p.unique_scans_n), discount: null, image: p.image_small_url, sourceUrl: p.url ?? (p.code ? `https://world.openfoodfacts.org/product/${p.code}` : null) }; });
   },
 };
 
@@ -325,7 +338,7 @@ export function getFallback(source: Source, query: string): Product[] {
     mercadolibre: [{ id: 1, name: "Apple iPhone 15", brand: "Apple seller", category: "Smartphones", price: 899, rating: null, stock: null, reviews: null, salesCount: null, discount: null }, { id: 2, name: "Samsung Galaxy S24", brand: "Samsung seller", category: "Smartphones", price: 799, rating: null, stock: null, reviews: null, salesCount: null, discount: null }],
     platzi: [{ id: 1, name: "Classic Cotton Shirt", brand: "Clothes", category: "Clothes", price: 42, rating: null, stock: null, reviews: null, discount: null }, { id: 2, name: "Wireless Headphones", brand: "Electronics", category: "Electronics", price: 120, rating: null, stock: null, reviews: null, discount: null }],
     openlibrary: [{ id: 1, name: "Clean Code", brand: "Robert C. Martin", category: "Computer Programming", price: null, publicationYear: 2008, rating: null, stock: null, reviews: null, ratingCount: null, discount: null }, { id: 2, name: "Design Patterns", brand: "Erich Gamma", category: "Software Engineering", price: null, publicationYear: 1994, rating: null, stock: null, reviews: null, ratingCount: null, discount: null }],
-    openfood: [{ id: 1, name: "Organic cereal", brand: "Natural Foods", category: "Breakfast Cereals", price: null, packageQuantity: { value: 500, unit: "g" }, rating: null, stock: null, reviews: null, nutritionScore: null, scanCount: null, discount: null }, { id: 2, name: "Vegetable soup", brand: "Fresh Pantry", category: "Soups", price: null, packageQuantity: { value: 400, unit: "g" }, rating: null, stock: null, reviews: null, nutritionScore: null, scanCount: null, discount: null }],
+    openfood: [{ id: 1, name: "Organic cereal", brand: "Natural Foods", category: "Breakfast Cereals", price: null, packageQuantity: { value: 500, unit: "g" }, rating: null, stock: null, reviews: null, nutritionGrade: null, scanCount: null, discount: null }, { id: 2, name: "Vegetable soup", brand: "Fresh Pantry", category: "Soups", price: null, packageQuantity: { value: 400, unit: "g" }, rating: null, stock: null, reviews: null, nutritionScore: null, scanCount: null, discount: null }],
     coingecko: [{ id: 1, name: "Bitcoin", brand: "BTC", category: "Crypto Assets", price: 97000, rating: null, stock: null, reviews: null, marketCap: null, circulatingSupply: null, discount: null }, { id: 2, name: "Ethereum", brand: "ETH", category: "Crypto Assets", price: 3400, rating: null, stock: null, reviews: null, marketCap: null, circulatingSupply: null, discount: null }],
     makeup: [{ id: 1, name: "Matte Lipstick", brand: "Maybelline", category: "Lipstick", price: 8.99, rating: null, stock: null, reviews: null, discount: null }, { id: 2, name: "Fit Me Foundation", brand: "Maybelline", category: "Foundation", price: 7.99, rating: null, stock: null, reviews: null, discount: null }],
   };
