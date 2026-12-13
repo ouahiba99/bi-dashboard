@@ -15,8 +15,10 @@ export function EChart({ option, label }: { option: EChartsOption; label: string
     chart.current = instance;
     const observer = new ResizeObserver(() => instance.resize());
     observer.observe(el.current!);
-    return () => { observer.disconnect(); instance.dispose(); };
-  }, []);
-  useEffect(() => { chart.current?.setOption(option); }, [option]);
+    return () => {
+      observer.disconnect();
+      chart.dispose();
+    };
+  }, [option]);
   return <div ref={el} className="chart" role="img" aria-label={label} />;
 }
