@@ -133,3 +133,5 @@ button { cursor: pointer; }
 .analysis-strip div { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border: 1px solid #edf0f4; border-radius: 8px; padding: 8px 10px; background: #fff; }
 .analysis-strip span { color: #98a2b3; font-size: 10px; }.analysis-strip strong { color: #344054; font-size: 13px; }
 @media (max-width: 760px) { .analysis-strip { grid-template-columns: repeat(2, 1fr); }.filterbar { grid-template-columns: repeat(2, minmax(100px, 1fr)); } }
+
+.chart-loading { display: grid; place-items: center; color: #98a2b3; font-size: 12px; }
