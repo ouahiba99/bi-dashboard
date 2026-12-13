@@ -127,19 +127,26 @@ export default function App() {
 
   const metrics = useMemo(() => {
     const count = visibleProducts.length;
-    const average = (key: keyof Product) => count ? visibleProducts.reduce((sum, p) => sum + Number(p[key]), 0) / count : 0;
-    const rating = average("rating");
-    const price = average("price");
+    const average = (values: Array<number | null | undefined>): number | null => {
+      const present = values.filter((value): value is number => value !== null && value !== undefined && Number.isFinite(value));
+      return present.length ? present.reduce((sum, value) => sum + value, 0) / present.length : null;
+    };
+    const rating = average(visibleProducts.map((p) => source === "openfood" ? p.nutritionScore : p.rating));
+    const measureValues = visibleProducts.map((p) => primaryMeasure(p)?.value ?? null);
+    const price = average(measureValues);
     const reviews = visibleProducts.reduce((sum, p) => sum + (p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount ?? 0), 0);
+    const marketCap = average(visibleProducts.map((p) => p.marketCap));
     const stock = visibleProducts.reduce((sum, p) => sum + (p.stock ?? 0), 0);
-    const sortedPrices = visibleProducts.map((p) => primaryMeasure(p)?.value ?? null).filter((value): value is number => value !== null).sort((a, b) => a - b);
-    const middle = Math.floor(sortedPrices.length / 2);
-    const medianPrice = sortedPrices.length ? (sortedPrices.length % 2 ? sortedPrices[middle] : (sortedPrices[middle - 1] + sortedPrices[middle]) / 2) : 0;
+    const sortedValues = measureValues.filter((value): value is number => value !== null && Number.isFinite(value)).sort((a, b) => a - b);
+    const middle = Math.floor(sortedValues.length / 2);
+    const medianPrice = sortedValues.length
+      ? (sortedValues.length % 2 ? sortedValues[middle] : (sortedValues[middle - 1] + sortedValues[middle]) / 2)
+      : null;
     const completeness = count ? visibleProducts.reduce((sum, p) => sum + (p.completeness ?? 0), 0) / count : 0;
     const quality = count ? visibleProducts.reduce((sum, p) => sum + (p.qualityScore ?? 0), 0) / count : 0;
     const categoryCount = new Set(visibleProducts.map((p) => p.category)).size;
     return { count, rating, price, medianPrice, reviews, marketCap, stock, completeness, quality, categoryCount };
-  }, [visibleProducts]);
+  }, [visibleProducts, source]);
 
   const categoryData = useMemo(() => {
     const map = new Map<string, number>();
@@ -267,13 +274,13 @@ export default function App() {
         <section className="analysis-strip" aria-label="Data quality summary">
           <div><span>Data completeness</span><strong>{loading ? "—" : `${Math.round(metrics.completeness)}%`}</strong></div>
           <div><span>Quality score</span><strong>{loading ? "—" : `${Math.round(metrics.quality)}%`}</strong></div>
-          <div><span>Median measure</span><strong>{loading ? "—" : source === "openfood" ? metrics.medianPrice.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.medianPrice) : metrics.medianPrice.toLocaleString()}</strong></div>
+          <div><span>Median measure</span><strong>{loading ? "—" : metrics.medianPrice === null ? "—" : source === "openfood" ? metrics.medianPrice.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.medianPrice) : metrics.medianPrice.toLocaleString()}</strong></div>
           <div><span>Categories</span><strong>{loading ? "—" : metrics.categoryCount}</strong></div>
         </section>
 
         <section className="kpis">
           <article><div className="kpi-icon blue"><Icon name="grid" /></div><div><p>Matching products</p><strong>{loading ? "—" : metrics.count}</strong><small>from selected source</small></div></article>
-          <article><div className="kpi-icon violet"><Icon name="trend" /></div><div><p>{sourceMetadata[source].measureLabel}</p><strong>{loading ? "—" : source === "openfood" ? metrics.price.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.price) : metrics.price.toLocaleString()}</strong><small>{"average of the displayed measurement"}</small></div></article>
+          <article><div className="kpi-icon violet"><Icon name="trend" /></div><div><p>{sourceMetadata[source].measureLabel}</p><strong>{loading ? "—" : metrics.price === null ? "—" : source === "openfood" ? metrics.price.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.price) : metrics.price.toLocaleString()}</strong><small>{"average of the displayed measurement"}</small></div></article>
           <article><div className="kpi-icon green"><Icon name="star" /></div><div><p>{source === "openfood" ? "Nutrition score" : "Average rating"}</p><strong>{loading ? "—" : metrics.rating.toFixed(1)}{source !== "openfood" && <em>/5</em>}</strong><small>customer score</small></div></article>
           <article><div className="kpi-icon orange"><Icon name="box" /></div><div><p>{source === "openfood" ? "Scan activity" : source === "coingecko" ? "Market capitalization (USD)" : "Review volume"}</p><strong>{loading ? "—" : metrics.reviews.toLocaleString()}</strong><small>total signals</small></div></article>
         </section>
@@ -284,7 +291,7 @@ export default function App() {
           <article className="panel rating-panel"><div className="panel-head"><div><p>Quality trend</p><h2>{source === "openfood" ? "Nutrition score" : "Rating distribution"}</h2></div></div>{loading ? <div className="loading"><i />Loading products…</div> : <EChart option={ratingOption} label="Product rating trend" />}</article>
           <article className="panel inventory-panel"><div className="panel-head"><div><p>Catalog</p><h2>Product details</h2></div><span>{visibleProducts.length} records</span></div>
             <div className="table-wrap"><table><thead><tr><th>Record</th><th>Category</th><th>{sourceMetadata[source].measureLabel}</th><th>{source === "openfood" ? "Nutrition score" : "Rating"}</th><th>Signals</th></tr></thead><tbody>
-              {loading ? <tr><td colSpan={5}>Loading live products…</td></tr> : visibleProducts.length === 0 ? <tr><td colSpan={5}><div className="empty-state">No matching records. Try resetting filters or searching another term.</div></td></tr> : visibleProducts.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize).map((p) => <tr key={`${p.id}-${p.name}`}><td><div className="product"><div className="thumb">{p.image ? <img src={p.image} alt="" /> : p.name.slice(0, 1)}</div><div><strong>{p.name}</strong><small>{p.brand}</small></div></div></td><td><span className="category">{humanize(p.category)}</span></td><td>{formatMeasure(p)}</td><td><span className="rating">★ {p.rating === null ? "—" : p.rating.toFixed(1)}</span></td><td>{(p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount)?.toLocaleString() ?? "—"}</td></tr>)}
+              {loading ? <tr><td colSpan={5}>Loading live products…</td></tr> : visibleProducts.length === 0 ? <tr><td colSpan={5}><div className="empty-state">No matching records. Try resetting filters or searching another term.</div></td></tr> : visibleProducts.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize).map((p) => <tr key={`${p.id}-${p.name}`}><td><div className="product"><div className="thumb">{p.image ? <img src={p.image} alt="" /> : p.name.slice(0, 1)}</div><div><strong>{p.name}</strong><small>{p.brand}</small></div></div></td><td><span className="category">{humanize(p.category)}</span></td><td>{formatMeasure(p)}</td><td><span className="rating">★ {source === "openfood" ? (p.nutritionScore === null ? "—" : p.nutritionScore.toFixed(1)) : (p.rating === null ? "—" : p.rating.toFixed(1))}</span></td><td>{(p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount)?.toLocaleString() ?? "—"}</td></tr>)}
             </tbody></table></div>
             {!loading && visibleProducts.length > 0 && <div className="table-footer"><label>Rows<select value={tablePageSize} onChange={(e) => setTablePageSize(Number(e.target.value))}><option value={8}>8</option><option value={16}>16</option><option value={24}>24</option></select></label><span>{Math.min((tablePage - 1) * tablePageSize + 1, visibleProducts.length)}–{Math.min(tablePage * tablePageSize, visibleProducts.length)} of {visibleProducts.length}</span><button type="button" onClick={() => setTablePage((page) => Math.max(1, page - 1))} disabled={tablePage === 1}>Previous</button><button type="button" onClick={() => setTablePage((page) => Math.min(Math.ceil(visibleProducts.length / tablePageSize), page + 1))} disabled={tablePage * tablePageSize >= visibleProducts.length}>Next</button></div>}
           </article>
