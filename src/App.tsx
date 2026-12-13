@@ -52,6 +52,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setError("");
     setCacheHit(false);
@@ -68,7 +69,7 @@ export default function App() {
       return () => { active = false; };
     }
 
-    fetchCatalog(source, submitted, options).then((items) => {
+    fetchCatalog(source, submitted, { ...options, signal: controller.signal }).then((items) => {
       if (!active) return;
       catalogCache.set(cacheKey, items);
       setProducts(items);
@@ -82,7 +83,10 @@ export default function App() {
       setError(`${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing offline sample data.`);
     }).finally(() => active && setLoading(false));
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [source, submitted, category, limit, retryKey]);
   useEffect(() => setTablePage(1), [source, submitted, category, tag, minRating, sort, tablePageSize, limit]);
 
