@@ -1,6 +1,5 @@
 # BI Dashboard
 
-<<<<<<< HEAD
 A responsive React and TypeScript dashboard for exploring marketplace, book, food, beauty, and crypto catalog data across public APIs.
 
 ## Features
@@ -235,4 +234,3 @@ Live data depends on third-party API availability and browser CORS support. The 
 - `npm run dev` — start Vite development mode
 - `npm run build` — type-check and produce a production build
 - `npm run preview` — preview the production build locally
->>>>>>> 93853dd (Add BI dashboard marketplace analytics app)
