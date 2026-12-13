@@ -171,7 +171,10 @@ export default function App() {
     const measured = visibleProducts.filter((p) => primaryMeasure(p) !== null);
     const firstMeasurement = measured.map(primaryMeasure).find((measurement) => measurement?.kind === "package_quantity");
     const comparable = firstMeasurement?.kind === "package_quantity"
-      ? measured.filter((p) => primaryMeasure(p)?.kind === "package_quantity" && primaryMeasure(p)?.unit === firstMeasurement.unit)
+      ? measured.filter((p) => {
+        const measurement = primaryMeasure(p);
+        return measurement?.kind === "package_quantity" && measurement.unit === firstMeasurement.unit;
+      })
       : measured;
     return [...comparable].sort((a, b) => (primaryMeasure(b)?.value ?? 0) - (primaryMeasure(a)?.value ?? 0)).slice(0, 8);
   }, [visibleProducts]);
