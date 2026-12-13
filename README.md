@@ -1,81 +1,93 @@
 # BI Dashboard
 
-A responsive React and TypeScript dashboard for exploring marketplace, book, food, beauty, and crypto catalog data across public APIs.
+A responsive React and TypeScript dashboard for exploring and comparing live marketplace, book, food, beauty, and cryptocurrency catalog data across eight public APIs.
+
+The dashboard provides a unified view of heterogeneous data sources through normalized product records, interactive analytics, data-quality metrics, and configurable catalog exploration.
 
 ## Features
 
-- Eight live data sources
-- Search, category, tag, rating, sort, and result controls
-- Zod runtime validation and normalized product records
-- Duplicate removal and source provenance
-- Completeness and quality metrics
-- Median measure and category analysis
-- Relevance ranking and quality sorting
-- Paginated catalog results
-- CSV export
-- Caching, request deduplication, timeouts, refresh, and offline fallbacks
-- Responsive desktop and mobile layout
+### Data Discovery
+- Eight integrated public data sources.
+- Search across supported catalogs.
+- Source-specific category and tag filtering.
+- Minimum-rating and result-count controls.
+- Relevance, price, rating, and review-volume sorting.
+- Paginated catalog results.
 
-## Data sources
+### Business Intelligence
+- KPI cards for matching records, average price, rating, and review activity.
+- ECharts visualizations for price, category, and rating analysis.
+- Median-measure calculations and category-count analysis.
+- Product details table.
+- Source-aware measures, currencies, and units.
+- CSV export of the visible filtered dataset.
 
-- DummyJSON
-- Fake Store API
-- Mercado Libre
-- EscolaJS / Platzi
-- Open Library
-- Open Food Facts
-- CoinGecko
-- Makeup API
+### Data Quality & Governance
+- Zod runtime validation.
+- Normalization into a common product model.
+- Duplicate-record removal.
+- Governed cross-source identifiers.
+- Source provenance and metadata.
+- Data completeness and quality-score metrics.
+- Relevance ranking and quality-based sorting.
 
-## Run locally
+### Performance & Reliability
+- Five-minute in-memory response caching.
+- Request deduplication.
+- Eight-second API request timeout.
+- Response latency and cache-status indicators.
+- Refresh and retry controls.
+- Offline fallback datasets when an API is unavailable.
 
-```bash
-npm install
-npm run dev
-```
+### User Experience
+- Responsive desktop and mobile layouts.
+- Configurable filters and result limits.
+- Normalized category and tag labels.
+- Interactive charts and catalog exploration.
 
-Build:
-=======
-A responsive React and TypeScript dashboard for comparing live marketplace, book, and food catalog data. The app provides source switching, search, category and tag filtering, sorting, rating controls, and data-quality feedback in a compact BI interface.
+## Technology Stack
 
-## Features
+| Technology | Purpose |
+|---|---|
+| React 18 | UI development |
+| TypeScript | Type safety |
+| Vite | Development and build tooling |
+| Apache ECharts | Data visualization |
+| Zod | Runtime data validation |
+| REST APIs | External data integration |
 
-- Live data from eight sources: DummyJSON, Fake Store, Mercado Libre, EscuelaJS/Platzi, Open Library, Open Food Facts, CoinGecko, and Makeup API
-- Marketplace search and source-specific category filtering
-- Category and tag controls normalized into readable labels
-- Sorting by relevance, price, rating, or review volume
-- Minimum-rating and result-count controls
-- KPI cards for matching products, average price, rating, and review activity
-- ECharts price, category, and rating visualizations
-- Product details table
-- 8-second API request timeout
-- In-memory response caching
-- Response latency and cache-status indicators
-- Offline fallback data when an API is unavailable
-- Runtime Zod validation and provider-record normalization
-- Duplicate-record removal and governed cross-source IDs
-- Data completeness and quality-score metrics
-- Median-measure and category-count analysis
-- CSV export of the visible filtered dataset
-- Relevance ranking and quality-score sorting
-- Paginated catalog results with configurable rows
-- Source-aware measure labels and currency/units
-- Responsive desktop and mobile layout
+## Data Sources
 
-## Technology
+The dashboard integrates eight public APIs:
 
-- React 18
-- TypeScript
-- Vite
-- Apache ECharts
-- Zod-based project utilities
+| Source | Data Domain | Supported Operations |
+|---|---|---|
+| DummyJSON | Marketplace products | Search, category, rating, and result limits |
+| Fake Store API | Retail products | Category and client-side search |
+| Mercado Libre | Latin American marketplace | Search and result limits |
+| EscuelaJS / Platzi | Marketplace products | Search, category, and result limits |
+| Open Library | Books | Search, subject, and result limits |
+| Open Food Facts | Food products | Search, category tags, and result limits |
+| CoinGecko | Cryptocurrency | Search and crypto category filtering |
+| Makeup API | Beauty products | Search and product-type filtering |
 
-## Getting started
+Provider-specific identifiers, categories, and attributes are normalized to provide consistent dashboard controls across different data domains.
 
-Requirements:
+## Getting Started
+
+### Requirements
 
 - Node.js 18 or newer
 - npm
+
+### Installation
+
+Clone the repository:
+
+```bash
+git clone https://github.com/ouahiba99/bi-dashboard.git
+cd bi-dashboard
+```
 
 Install dependencies:
 
@@ -83,154 +95,247 @@ Install dependencies:
 npm install
 ```
 
+### Development
+
 Start the development server:
 
 ```bash
 npm run dev
 ```
 
-Open the local URL printed by Vite, usually `http://localhost:5173/`.
+Open the local URL provided by Vite, usually:
+
+```text
+http://localhost:5173/
+```
+
+### Production Build
 
 Create a production build:
->>>>>>> 93853dd (Add BI dashboard marketplace analytics app)
 
 ```bash
 npm run build
 ```
 
-<<<<<<< HEAD
-## Architecture
-
-The UI submits source, search, category, and limit state to a catalog service. Provider adapters translate external payloads into a common product model. The normalization layer validates records with Zod, removes duplicates, calculates completeness and quality scores, adds source metadata, and returns a governed result set.
-
-Successful responses are cached for five minutes. Identical in-flight requests are deduplicated. API requests timeout after eight seconds. Provider failures render source-specific offline snapshots and a retry control.
-
-## Main files
-
-- `src/App.tsx` — dashboard state, controls, metrics, charts, and table
-- `src/services/catalog.ts` — API adapters, normalization, cache, validation, taxonomy, and fallback
-- `src/components/EChart.tsx` — ECharts wrapper
-- `src/styles.css` — responsive dashboard styles
-=======
 Preview the production build:
 
 ```bash
 npm run preview
 ```
 
-## Data sources
+## Project Structure
 
-| Source | Catalog | Live filtering |
-|---|---|---|
-| DummyJSON | Marketplace products | Search, category, limit, and rating sort |
-| Fake Store | Retail products | Category and client-side search |
-| Mercado Libre | Latin American marketplace | Search and result limit |
-| EscuelaJS / Platzi | Marketplace products | Search, category, and result limit |
-| Open Library | Books | Search, subject, and result limit |
-| Open Food Facts | Food products | Search, category tags, and result limit |
-| CoinGecko | Crypto assets | Search, crypto category, and result limit |
-| Makeup API | Beauty products | Search, product type, and result limit |
+```text
+bi-dashboard/
+├── src/
+│   ├── App.tsx
+│   ├── components/
+│   │   ├── EChart.tsx
+│   │   └── registry.tsx
+│   ├── services/
+│   │   └── catalog.ts
+│   ├── engine/
+│   │   └── ...
+│   ├── styles.css
+│   └── sales.json
+├── public/
+├── package.json
+├── package-lock.json
+├── tsconfig.json
+├── vite.config.ts
+└── README.md
+```
 
-The Mercado Libre, Open Library, and Open Food Facts integrations normalize source-specific identifiers into categories and tags for consistent dashboard controls.
+### Main Components
 
-## Project structure
+- **App.tsx** — Dashboard state, filtering, derived metrics, charts, and UI composition.
+- **catalog.ts** — API adapters, provider normalization, caching, request deduplication, taxonomy, validation, and offline fallbacks.
+- **EChart.tsx** — Reusable ECharts React wrapper.
+- **registry.tsx** — Chart component definitions.
+- **engine/** — Data processing, schemas, and generated property-form utilities.
+- **styles.css** — Dashboard styling and responsive layouts.
+- **sales.json** — Example BI dataset.
 
-- `src/App.tsx` — dashboard state, filtering, derived metrics, and UI composition
-- `src/services/catalog.ts` — API adapters, provider normalization, cache, request deduplication, taxonomy, and offline fallback
-- `src/components/EChart.tsx` — reusable ECharts React wrapper
-- `src/components/registry.tsx` — chart component definitions
-- `src/engine/` — data processing, schema, and generated property-form utilities
-- `src/styles.css` — dashboard and responsive styles
-- `src/sales.json` — example BI data
+## Architecture
 
-## Controls
+### High-Level Data Flow
 
-Use **Search** to query the selected source. Use the category and tag dropdowns to narrow the returned catalog, sort the visible records, set a minimum rating, or change the number of live results.
-
-**Reset** restores the dashboard filters. **Refresh** retries the current live request. **Export CSV** downloads the currently visible, filtered records. If an API times out or fails, the app displays an offline snapshot and an explanatory status notice.
-
-## Architecture design
-
-### High-level data flow
+The application follows a modular data-processing architecture. External API responses are collected through provider-specific adapters, normalized into a common product model, validated, and transformed into analytics-ready records.
 
 ```mermaid
-flowchart LR
-    U[User] --> UI[React dashboard UI]
-    UI --> C[Control state]
-    C --> S[Source and search coordinator]
-    S --> A{Selected API adapter}
+flowchart TD
+    U[User] --> UI[React Dashboard]
+    UI --> C[Control State]
+    C --> S[Source and Search Coordinator]
+    S --> A{Selected API Adapter}
 
-    A -->|Live request| D[DummyJSON]
-    A -->|Live request| F[Fake Store]
-    A -->|Live request| M[Mercado Libre]
-    A -->|Live request| O[Open Library]
-    A -->|Live request| N[Open Food Facts]
+    A --> D[DummyJSON]
+    A --> F[Fake Store API]
+    A --> M[Mercado Libre]
+    A --> P[EscuelaJS / Platzi]
+    A --> O[Open Library]
+    A --> N[Open Food Facts]
+    A --> G[CoinGecko]
+    A --> B[Makeup API]
 
-    D --> NORM[Normalize to Product model]
+    D --> NORM[Normalization Layer]
     F --> NORM
     M --> NORM
+    P --> NORM
     O --> NORM
     N --> NORM
+    G --> NORM
+    B --> NORM
 
-    NORM --> CACHE[In-memory response cache]
-    CACHE --> FILTER[Category, tag, rating, and sort filters]
-    FILTER --> KPI[KPI calculations]
-    FILTER --> CHARTS[ECharts visualizations]
-    FILTER --> TABLE[Product catalog table]
+    NORM --> VALID[Zod Validation]
+    VALID --> DEDUP[Deduplication and Quality Scoring]
+    DEDUP --> CACHE[Response Cache]
 
-    S -->|Timeout or failure| FALLBACK[Offline fallback products]
+    CACHE --> FILTER[Filtering and Sorting]
+
+    FILTER --> KPI[KPI Calculations]
+    FILTER --> CHARTS[ECharts Visualizations]
+    FILTER --> TABLE[Catalog Table]
+    FILTER --> CSV[CSV Export]
+
+    S -->|Timeout or API Failure| FALLBACK[Offline Fallback Data]
     FALLBACK --> FILTER
 ```
 
-### Component responsibilities
+### Component Responsibilities
 
-- **App shell** — owns source, search, category, tag, sorting, rating, result-limit, loading, latency, cache, and error state.
-- **API adapters** — translate provider-specific endpoints and payloads into the common `Product` model.
-- **Request layer** — applies an 8-second `AbortController` timeout and rejects unsuccessful HTTP responses.
-- **Normalization and quality layer** — converts slugs and provider-specific fields into human-readable categories and tags, validates records with Zod, removes duplicates, adds source provenance, and calculates completeness and quality scores.
-- **Cache** — stores successful responses by source, submitted search, category, and result limit for the lifetime of the page.
-- **Filter layer** — derives visible products from category, tag, and minimum-rating selections and applies UI sorting.
-- **View layer** — computes KPIs and feeds ECharts and the catalog table from the same filtered dataset.
-- **Fallback layer** — preserves dashboard usability when a provider is unavailable or does not respond in time.
+**1. Dashboard Layer**
 
-### Common product model
+Manages user interactions and application state, including:
+- Selected data source.
+- Search queries.
+- Category and tag filters.
+- Sorting preferences.
+- Minimum rating.
+- Result limits.
+- Loading and error states.
+
+**2. API Integration Layer**
+
+Provider-specific adapters handle external API requests and translate heterogeneous response structures into a common data representation.
+
+**3. Request Management Layer**
+
+Handles:
+- Eight-second `AbortController` request timeouts.
+- HTTP error handling.
+- Request deduplication.
+- Response caching.
+- API failure handling.
+
+**4. Data Normalization and Quality Layer**
+
+Transforms provider-specific records into a unified product model.
+
+Responsibilities include:
+- Schema validation with Zod.
+- Category and tag normalization.
+- Duplicate removal.
+- Source metadata and provenance.
+- Completeness calculations.
+- Data quality scoring.
+
+**5. Analytics Layer**
+
+Processes normalized records to calculate:
+- Average and median measures.
+- Category distributions.
+- Rating statistics.
+- Review activity.
+- Relevance and quality rankings.
+
+**6. Presentation Layer**
+
+Displays the processed dataset through:
+- KPI cards.
+- Interactive ECharts visualizations.
+- Product catalog tables.
+- Pagination and filtering controls.
+- CSV exports.
+
+**7. Fallback Layer**
+
+Provides source-specific offline snapshots when external APIs are unavailable or requests time out, allowing the dashboard to remain usable.
+
+### Common Product Data Model
+
+Provider records are normalized into a common structure:
 
 ```text
 Product
-- id
-- name
-- brand
-- category
-- tags
-- price
-- rating
-- stock
-- reviews
-- discount
-- image
-- source
-- measureLabel
-- currency
-- completeness
-- qualityScore
+├── id
+├── name
+├── brand
+├── category
+├── tags
+├── price
+├── rating
+├── stock
+├── reviews
+├── discount
+├── image
+├── source
+├── measureLabel
+├── currency
+├── completeness
+└── qualityScore
 ```
 
-### Resilience and performance
+This abstraction enables consistent filtering, comparison, analytics, and visualization across heterogeneous sources.
 
-1. The UI submits a search and updates the requested source and filters.
-2. The app generates a cache key from the request parameters.
-3. A cached response is rendered immediately when available.
-4. Otherwise, the selected API adapter uses a timeout-protected request.
-5. Successful provider data is normalized and cached before rendering.
-6. Client-side filters operate on normalized records without additional network calls.
-7. Request failures return a source-specific offline snapshot and a retryable error notice.
+## Resilience and Performance
 
-## API considerations
+The dashboard uses a lightweight request-management strategy to improve performance and reliability.
 
-Live data depends on third-party API availability and browser CORS support. The dashboard uses an 8-second timeout and aborts slow requests. Successful responses are cached for the current browser session and reused for identical source, search, category, and result-limit combinations.
+1. The user selects a source and submits a search.
+2. The application generates a cache key based on the source and request parameters.
+3. If a valid cached response exists, it is reused.
+4. Otherwise, the selected API adapter performs a timeout-protected request.
+5. Successful responses are normalized, validated, and cached.
+6. Client-side filtering and sorting operate on normalized records.
+7. KPI calculations and visualizations update using the filtered dataset.
+8. If an API request fails, a source-specific offline snapshot is displayed with an explanatory status notice and retry option.
 
-## Scripts
+## Dashboard Controls
 
-- `npm run dev` — start Vite development mode
-- `npm run build` — type-check and produce a production build
-- `npm run preview` — preview the production build locally
+| Control | Function |
+|---|---|
+| Search | Query the selected data source |
+| Source | Switch between integrated APIs |
+| Category | Filter records by category |
+| Tags | Narrow results using normalized tags |
+| Sort | Order records by relevance, price, rating, or reviews |
+| Minimum Rating | Filter by rating threshold |
+| Result Limit | Configure the number of returned records |
+| Reset | Restore default dashboard filters |
+| Refresh | Retry the current live request |
+| Export CSV | Download the currently visible filtered dataset |
+
+## API Considerations
+
+Live data availability depends on third-party API uptime, rate limits, and browser CORS policies.
+
+The application uses:
+- An eight-second request timeout.
+- In-memory caching for five minutes.
+- Request deduplication for identical in-flight requests.
+- Offline fallback datasets for unavailable providers.
+
+API-specific filtering capabilities vary depending on the source. Some operations are performed client-side after data retrieval.
+
+## Available Scripts
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Type-check and generate the production build |
+| `npm run preview` | Preview the production build |
+
+---
+
+**BI Dashboard** — Exploring heterogeneous data through unified analytics and interactive visualization.
