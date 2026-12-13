@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
+import { fetchCatalog, mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
 import { isValidMeasurement } from "../src/domain/catalog.ts";
 
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -112,4 +112,50 @@ test("Mercado Libre brand comes only from an explicit BRAND attribute", () => {
   assert.equal(mercadoLibreBrand([{ id: "BRAND", value_name: "Apple" }]), "Apple");
   assert.equal(mercadoLibreBrand([{ id: "MODEL", value_name: "iPhone 15" }]), "Unknown brand");
   assert.equal(mercadoLibreBrand(undefined), "Unknown brand");
+});
+
+
+test("catalog requests abort when their final consumer cancels", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+  })) as typeof fetch;
+
+  try {
+    const controller = new AbortController();
+    const pending = fetchCatalog("dummy", "abort-regression", {
+      category: "All categories",
+      limit: 1,
+      signal: controller.signal,
+    });
+    controller.abort();
+    await assert.rejects(pending, { name: "AbortError" });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("already-aborted catalog requests do not start network activity", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ products: [] }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(
+      fetchCatalog("dummy", "already-aborted-regression", {
+        category: "All categories",
+        limit: 1,
+        signal: controller.signal,
+      }),
+      { name: "AbortError" },
+    );
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
