@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-const EChart = lazy(() => import("./components/EChart").then(({ EChart }) => ({ default: EChart })));
 import type { EChartsOption } from "echarts";
+const EChart = lazy(() => import("./components/EChart").then(({ EChart }) => ({ default: EChart })));
 import { catalogCache, catalogCacheKey, clearCatalogRequest, fetchCatalog, getFallback, humanize, sourceMetadata, sourceTaxonomy, sources } from "./services/catalog";
 import type { FetchOptions, Product, Source } from "./services/catalog";
 
