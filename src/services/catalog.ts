@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-export type Source = "dummy" | "fake" | "mercadolibre" | "platzi" | "openlibrary" | "openfood" | "coingecko" | "makeup";
+import type { Measurement } from "../domain/catalog";
 
+export type Source = "dummy" | "fake" | "mercadolibre" | "platzi" | "openlibrary" | "openfood" | "coingecko" | "makeup";
 
 export type Product = {
   id: number;
@@ -9,15 +10,27 @@ export type Product = {
   brand: string;
   category: string;
   tags?: string[];
-  price: number;
-  rating: number;
-  stock: number;
-  reviews: number;
-  discount: number;
+  /** @deprecated Use measurements; retained temporarily for the existing UI migration. */
+  price: number | null;
+  rating: number | null;
+  stock: number | null;
+  reviews: number | null;
+  discount: number | null;
   image?: string;
   source?: Source;
   measureLabel?: string;
-  currency?: "USD" | "NONE";
+  currency?: "USD" | "BRL" | "NONE";
+  measurements?: Measurement[];
+  publicationYear?: number | null;
+  packageQuantity?: { value: number; unit: string | null } | null;
+  marketCap?: number | null;
+  marketVolume?: number | null;
+  circulatingSupply?: number | null;
+  nutritionScore?: number | null;
+  scanCount?: number | null;
+  salesCount?: number | null;
+  ratingCount?: number | null;
+  sourceUrl?: string | null;
   completeness?: number;
   qualityScore?: number;
 };
@@ -28,15 +41,26 @@ const productSchema = z.object({
   brand: z.string().trim().min(1),
   category: z.string().trim().min(1),
   tags: z.array(z.string()).optional(),
-  price: z.number().finite().nonnegative(),
-  rating: z.number().finite().min(0).max(10),
-  stock: z.number().finite().nonnegative(),
-  reviews: z.number().finite().nonnegative(),
-  discount: z.number().finite().min(0).max(100),
+  price: z.number().finite().nonnegative().nullable(),
+  rating: z.number().finite().min(0).max(10).nullable(),
+  stock: z.number().finite().nonnegative().nullable(),
+  reviews: z.number().finite().nonnegative().nullable(),
+  discount: z.number().finite().min(0).max(100).nullable(),
   image: z.string().optional(),
   source: z.enum(["dummy", "fake", "mercadolibre", "platzi", "openlibrary", "openfood", "coingecko", "makeup"]),
   measureLabel: z.string(),
-  currency: z.enum(["USD", "NONE"]),
+  currency: z.enum(["USD", "BRL", "NONE"]),
+  measurements: z.array(z.any()),
+  publicationYear: z.number().int().nullable(),
+  packageQuantity: z.object({ value: z.number(), unit: z.string().nullable() }).nullable(),
+  marketCap: z.number().nullable(),
+  marketVolume: z.number().nullable(),
+  circulatingSupply: z.number().nullable(),
+  nutritionScore: z.number().nullable(),
+  scanCount: z.number().nullable(),
+  salesCount: z.number().nullable(),
+  ratingCount: z.number().nullable(),
+  sourceUrl: z.string().nullable(),
   completeness: z.number().min(0).max(100),
   qualityScore: z.number().min(0).max(100),
 });
@@ -68,11 +92,11 @@ export const sourceTaxonomy: Record<Source, { categories: string[]; tags: string
 export const sourceMetadata: Record<Source, { measureLabel: string; currency: "USD" | "NONE"; healthLabel: string }> = {
   dummy: { measureLabel: "Price", currency: "USD", healthLabel: "Marketplace" },
   fake: { measureLabel: "Price", currency: "USD", healthLabel: "Retail" },
-  mercadolibre: { measureLabel: "Price (BRL)", currency: "NONE", healthLabel: "Marketplace · Brazil" },
+  mercadolibre: { measureLabel: "Price", currency: "BRL", healthLabel: "Marketplace · Brazil" },
   platzi: { measureLabel: "Price", currency: "USD", healthLabel: "Demo marketplace" },
   openlibrary: { measureLabel: "Publication year", currency: "NONE", healthLabel: "Library" },
   openfood: { measureLabel: "Package quantity", currency: "NONE", healthLabel: "Food catalog" },
-  coingecko: { measureLabel: "Market price", currency: "USD", healthLabel: "Crypto market" },
+  coingecko: { measureLabel: "Crypto price", currency: "USD", healthLabel: "Crypto market" },
   makeup: { measureLabel: "Price", currency: "USD", healthLabel: "Beauty catalog" },
 };
 
@@ -132,40 +156,70 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
 
     const nameKey = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     const key = `${nameKey}|${String(record.brand ?? "").toLowerCase().trim()}|${String(record.category ?? "").toLowerCase().trim()}`;
-    const safeNumber = (value: unknown, fallback = 0) => {
+    const finiteOrNull = (value: unknown): number | null => {
+      if (value === null || value === undefined || value === "") return null;
       const number = Number(value);
-      return Number.isFinite(number) && number >= 0 ? number : fallback;
+      return Number.isFinite(number) && number >= 0 ? number : null;
     };
-
     const category = String(record.category || "Other").trim() || "Other";
     const brand = String(record.brand || "Unknown brand").trim() || "Unknown brand";
     const tags = [...new Set((record.tags ?? []).map((tag) => String(tag).trim().toLowerCase()).filter(Boolean))];
+    const price = finiteOrNull(record.price);
+    const publicationYear = finiteOrNull(record.publicationYear);
+    const packageQuantity = record.packageQuantity && finiteOrNull(record.packageQuantity.value) !== null
+      ? { value: Number(record.packageQuantity.value), unit: record.packageQuantity.unit || null }
+      : null;
+    const marketCap = finiteOrNull(record.marketCap);
+    const marketVolume = finiteOrNull(record.marketVolume);
+    const circulatingSupply = finiteOrNull(record.circulatingSupply);
+
+    const measurements: Measurement[] = [];
+    if (price !== null && (source === "dummy" || source === "fake" || source === "mercadolibre" || source === "platzi" || source === "makeup")) {
+      measurements.push({ kind: "price", value: price, currency: source === "mercadolibre" ? "BRL" : "USD" });
+    }
+    if (publicationYear !== null) measurements.push({ kind: "publication_year", value: publicationYear });
+    if (packageQuantity) measurements.push({ kind: "package_quantity", ...packageQuantity });
+    if (source === "coingecko" && price !== null) measurements.push({ kind: "crypto_price", value: price, currency: "USD" });
+    if (marketCap !== null) measurements.push({ kind: "market_cap", value: marketCap, currency: "USD" });
+    if (marketVolume !== null) measurements.push({ kind: "market_volume", value: marketVolume, currency: "USD" });
+    if (circulatingSupply !== null) measurements.push({ kind: "circulating_supply", value: circulatingSupply, unit: "tokens" });
+
     const normalized: Product = {
+      ...record,
       id: Number.isFinite(record.id) ? record.id : 0,
       name,
       brand,
       category,
       tags,
-      price: safeNumber(record.price),
-      rating: Math.min(10, safeNumber(record.rating)),
-      stock: safeNumber(record.stock),
-      reviews: safeNumber(record.reviews),
-      discount: Math.min(100, safeNumber(record.discount)),
-      image: record.image,
+      price,
+      rating: finiteOrNull(record.rating),
+      stock: finiteOrNull(record.stock),
+      reviews: finiteOrNull(record.reviews),
+      discount: finiteOrNull(record.discount),
       source,
       measureLabel: metadata.measureLabel,
-      currency: metadata.currency,
+      currency: source === "mercadolibre" ? "BRL" : metadata.currency,
+      measurements,
+      publicationYear,
+      packageQuantity,
+      marketCap,
+      marketVolume,
+      circulatingSupply,
+      nutritionScore: finiteOrNull(record.nutritionScore),
+      scanCount: finiteOrNull(record.scanCount),
+      salesCount: finiteOrNull(record.salesCount),
+      ratingCount: finiteOrNull(record.ratingCount),
+      sourceUrl: record.sourceUrl ?? null,
       completeness: 0,
       qualityScore: 0,
     };
 
-    const completenessFields = [name, brand !== "Unknown brand", category !== "Other", normalized.price > 0, normalized.rating > 0, normalized.stock > 0, normalized.reviews > 0, Boolean(normalized.image), tags.length > 0];
-    normalized.completeness = Math.round((completenessFields.filter(Boolean).length / completenessFields.length) * 100);
-    normalized.qualityScore = Math.round(normalized.completeness * 0.8 + (tags.length ? 10 : 0) + (normalized.image ? 10 : 0));
+    const expectedFields = [normalized.name, normalized.brand !== "Unknown brand", normalized.category !== "Other", Boolean(normalized.image)];
+    normalized.completeness = Math.round((expectedFields.filter(Boolean).length / expectedFields.length) * 100);
+    normalized.qualityScore = normalized.completeness;
 
     const result = productSchema.safeParse(normalized);
     if (!result.success) continue;
-
     if (!deduplicated.has(key)) deduplicated.set(key, normalized);
   }
 
@@ -183,30 +237,30 @@ const adapters: Record<Source, (query: string, options: FetchOptions) => Promise
     const category = options.category !== "All categories" ? `/category/${encodeURIComponent(options.category)}` : "";
     const data = await (await fetchWithTimeout(`https://fakestoreapi.com/products${category}`)).json();
     const needle = query.trim().toLowerCase();
-    return (data as any[]).filter((p) => !needle || `${p.title} ${p.category} ${p.description}`.toLowerCase().includes(needle)).slice(0, options.limit).map((p) => ({ id: p.id, name: p.title, brand: p.category, category: p.category, tags: [p.category, p.category.includes("men") ? "men" : p.category.includes("women") ? "women" : p.category, p.category.includes("jewel") ? "jewelry" : ""].filter(Boolean), price: Number(p.price) || 0, rating: Number(p.rating?.rate) || 0, stock: 0, reviews: Number(p.rating?.count) || 0, discount: 0, image: p.image }));
+    return (data as any[]).filter((p) => !needle || `${p.title} ${p.category} ${p.description}`.toLowerCase().includes(needle)).slice(0, options.limit).map((p) => ({ id: p.id, name: p.title, brand: p.category, category: p.category, tags: [p.category, p.category.includes("men") ? "men" : p.category.includes("women") ? "women" : p.category, p.category.includes("jewel") ? "jewelry" : ""].filter(Boolean), price: Number.isFinite(Number(p.price)) ? Number(p.price) : null, rating: Number.isFinite(Number(p.rating?.rate)) ? Number(p.rating.rate) : null, stock: null, reviews: null, ratingCount: Number.isFinite(Number(p.rating?.count)) ? Number(p.rating.count) : null, discount: null, image: p.image }));
   },
   mercadolibre: async (query, options) => {
     const data = await (await fetchWithTimeout(`https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(query)}&limit=${options.limit}`)).json();
-    return (data.results ?? []).map((p: any) => ({ id: Number(String(p.id).replace(/\D/g, "").slice(-8)) || p.id?.length, name: p.title, brand: p.seller?.nickname || p.domain_id?.replace("MLB-", "") || "Marketplace seller", category: mercadoCategory(p.domain_id, p.title), tags: [...new Set([p.category_id, p.domain_id?.replace(/^MLB-/, ""), p.attributes?.[0]?.value_name, p.condition, p.shipping?.free_shipping ? "free-shipping" : null].filter(Boolean).map((tag: string) => tag.toLowerCase().replace(/[_-]+/g, " ").trim()))], price: Number(p.price) || 0, rating: p.seller?.seller_reputation?.level_id ? 4 : 0, stock: Number(p.available_quantity) || 0, reviews: Number(p.sold_quantity) || 0, discount: Number(p.original_price && p.price ? ((p.original_price - p.price) / p.original_price) * 100 : 0), image: p.thumbnail })).filter((p: Product) => options.category === "All categories" || p.category === options.category);
+    return (data.results ?? []).map((p: any) => ({ id: Number(String(p.id).replace(/\D/g, "").slice(-8)) || p.id?.length, name: p.title, brand: p.seller?.nickname || p.domain_id?.replace("MLB-", "") || "Marketplace seller", category: mercadoCategory(p.domain_id, p.title), tags: [...new Set([p.category_id, p.domain_id?.replace(/^MLB-/, ""), p.attributes?.[0]?.value_name, p.condition, p.shipping?.free_shipping ? "free-shipping" : null].filter(Boolean).map((tag: string) => tag.toLowerCase().replace(/[_-]+/g, " ").trim()))], price: Number.isFinite(Number(p.price)) ? Number(p.price) : null, rating: null, stock: Number.isFinite(Number(p.available_quantity)) ? Number(p.available_quantity) : null, reviews: null, salesCount: Number.isFinite(Number(p.sold_quantity)) ? Number(p.sold_quantity) : null, discount: Number(p.original_price && p.price ? ((p.original_price - p.price) / p.original_price) * 100 : 0), image: p.thumbnail })).filter((p: Product) => options.category === "All categories" || p.category === options.category);
   },
   platzi: async (query, options) => {
     const data = await (await fetchWithTimeout(`https://api.escuelajs.co/api/v1/products?offset=0&limit=${options.limit}`)).json();
     const needle = query.trim().toLowerCase();
-    return (data as any[]).filter((p) => (!needle || `${p.title} ${p.category?.name} ${p.description}`.toLowerCase().includes(needle)) && (options.category === "All categories" || p.category?.name === options.category)).map((p) => ({ id: Number(p.id) || 0, name: p.title || "Unnamed product", brand: p.category?.name || "Marketplace seller", category: p.category?.name || "Miscellaneous", tags: [p.category?.name, "marketplace", "escuelajs"].filter(Boolean).map((tag: string) => tag.toLowerCase()), price: Number(p.price) || 0, rating: 0, stock: 0, reviews: 0, discount: 0, image: p.images?.find((image: string) => /^https?:/.test(image)) || p.category?.image }));
+    return (data as any[]).filter((p) => (!needle || `${p.title} ${p.category?.name} ${p.description}`.toLowerCase().includes(needle)) && (options.category === "All categories" || p.category?.name === options.category)).map((p) => ({ id: Number(p.id) || 0, name: p.title || "Unnamed product", brand: p.category?.name || "Marketplace seller", category: p.category?.name || "Miscellaneous", tags: [p.category?.name, "marketplace", "escuelajs"].filter(Boolean).map((tag: string) => tag.toLowerCase()), price: Number.isFinite(Number(p.price)) ? Number(p.price) : null, rating: null, stock: null, reviews: null, discount: null, image: p.images?.find((image: string) => /^https?:/.test(image)) || p.category?.image }));
   },
   coingecko: async (query, options) => {
     const categoryMap: Record<string, string> = { "Layer 1": "layer-1", "DeFi": "decentralized-finance-defi", "Meme": "meme-token", "Stablecoins": "stablecoins", "NFT": "non-fungible-tokens-nft", "Exchange": "exchange-based-tokens", "Gaming": "gaming", "Privacy": "privacy-coins" };
     const category = categoryMap[options.category] ? `&category=${categoryMap[options.category]}` : "";
     const data = await (await fetchWithTimeout(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=${options.limit}&page=1&sparkline=false${category}`)).json();
     const needle = query.trim().toLowerCase();
-    return (data as any[]).filter((p) => !needle || `${p.name} ${p.symbol}`.toLowerCase().includes(needle)).map((p) => ({ id: String(p.id).split("").reduce((sum, char) => sum + char.charCodeAt(0), 0), name: p.name, brand: p.symbol?.toUpperCase() || "Crypto", category: options.category === "All categories" ? "Crypto Assets" : options.category, tags: [p.symbol?.toLowerCase(), "crypto", "token", "blockchain"].filter(Boolean), price: Number(p.current_price) || 0, rating: p.market_cap_rank <= 10 ? 5 : p.market_cap_rank <= 50 ? 4.5 : p.market_cap_rank <= 100 ? 4 : p.market_cap_rank <= 500 ? 3.5 : 3, stock: Math.round((Number(p.circulating_supply) || 0) / 1_000_000), reviews: Number(p.market_cap) || 0, discount: Number(p.atl_change_percentage) > 0 ? Math.min(50, Math.round(Number(p.atl_change_percentage) / 10)) : 0, image: p.image }));
+    return (data as any[]).filter((p) => !needle || `${p.name} ${p.symbol}`.toLowerCase().includes(needle)).map((p) => ({ id: String(p.id).split("").reduce((sum, char) => sum + char.charCodeAt(0), 0), name: p.name, brand: p.symbol?.toUpperCase() || "Crypto", category: options.category === "All categories" ? "Crypto Assets" : options.category, tags: [p.symbol?.toLowerCase(), "crypto", "token", "blockchain"].filter(Boolean), price: Number.isFinite(Number(p.current_price)) ? Number(p.current_price) : null, rating: null, stock: null, reviews: null, marketCap: Number.isFinite(Number(p.market_cap)) ? Number(p.market_cap) : null, marketVolume: Number.isFinite(Number(p.total_volume)) ? Number(p.total_volume) : null, circulatingSupply: Number.isFinite(Number(p.circulating_supply)) ? Number(p.circulating_supply) : null, discount: null, image: p.image }));
   },
   makeup: async (query, options) => {
     const makeupCategoryMap: Record<string, string> = { Lipstick: "lipstick", Foundation: "foundation", Eyeliners: "eyeliner", Mascara: "mascara", Blush: "blush", Eyeshadow: "eyeshadow", Bronzer: "bronzer", Eyeliner: "eyeliner" };
     const category = options.category !== "All categories" && makeupCategoryMap[options.category] ? `&product_type=${encodeURIComponent(makeupCategoryMap[options.category])}` : "";
     const data = await (await fetchWithTimeout(`https://makeup-api.herokuapp.com/api/v1/products.json?${category.replace(/^&/, "")}`)).json();
     const needle = query.trim().toLowerCase();
-    return (data as any[]).filter((p) => !needle || `${p.name} ${p.brand} ${p.product_type}`.toLowerCase().includes(needle)).slice(0, options.limit).map((p, i) => ({ id: Number(p.id) || i + 1, name: p.name || "Unnamed beauty product", brand: p.brand || "Unknown brand", category: humanize(p.product_type || "Beauty"), tags: [p.brand, p.category, p.product_type, ...(p.tag_list ?? [])].filter(Boolean).map((tag: string) => String(tag).toLowerCase()), price: Number(p.price) || Number(p.price_sign ? p.price_sign : 0) || 0, rating: Number(p.rating) || 0, stock: 0, reviews: 0, discount: p.price && p.price_sign ? 0 : 0, image: p.image_link }));
+    return (data as any[]).filter((p) => !needle || `${p.name} ${p.brand} ${p.product_type}`.toLowerCase().includes(needle)).slice(0, options.limit).map((p, i) => ({ id: Number(p.id) || i + 1, name: p.name || "Unnamed beauty product", brand: p.brand || "Unknown brand", category: humanize(p.product_type || "Beauty"), tags: [p.brand, p.category, p.product_type, ...(p.tag_list ?? [])].filter(Boolean).map((tag: string) => String(tag).toLowerCase()), price: Number.isFinite(Number(p.price)) ? Number(p.price) : null, rating: Number.isFinite(Number(p.rating)) ? Number(p.rating) : null, stock: null, reviews: null, discount: null, image: p.image_link }));
   },
   openlibrary: async (query, options) => {
     const subject = options.category !== "All categories" ? `&subject=${encodeURIComponent(options.category)}` : "";
@@ -218,13 +272,13 @@ const adapters: Record<Source, (query: string, options: FetchOptions) => Promise
         const haystack = `${p.title ?? ""} ${p.author_name?.join(" ") ?? ""} ${p.subject?.join(" ") ?? ""}`.toLowerCase();
         return terms.every((term: string) => haystack.includes(term));
       })
-      .map((p: any, i: number) => ({ id: i + 1, name: p.title || "Untitled", brand: p.author_name?.[0] || "Unknown author", category: humanize(p.subject?.[0] || "Books"), tags: (p.subject ?? []).slice(0, 8).map((tag: string) => tag.replace(/_/g, " ").toLowerCase()), price: p.first_publish_year ? Number(p.first_publish_year) : 0, rating: Number(p.ratings_average) || 0, stock: 0, reviews: Number(p.ratings_count) || 0, discount: 0, image: p.cover_i ? `https://covers.openlibrary.org/b/id/${p.cover_i}-M.jpg` : undefined }))
+      .map((p: any, i: number) => ({ id: i + 1, name: p.title || "Untitled", brand: p.author_name?.[0] || "Unknown author", category: humanize(p.subject?.[0] || "Books"), tags: (p.subject ?? []).slice(0, 8).map((tag: string) => tag.replace(/_/g, " ").toLowerCase()), price: null, publicationYear: Number.isFinite(Number(p.first_publish_year)) ? Number(p.first_publish_year) : null, rating: Number.isFinite(Number(p.ratings_average)) ? Number(p.ratings_average) : null, stock: null, reviews: null, ratingCount: Number.isFinite(Number(p.ratings_count)) ? Number(p.ratings_count) : null, discount: null, image: p.cover_i ? `https://covers.openlibrary.org/b/id/${p.cover_i}-M.jpg` : undefined }))
       .slice(0, options.limit);
   },
   openfood: async (query, options) => {
     const category = options.category !== "All categories" ? `&tagtype_0=categories&tag_contains_0=contains&tag_0=${encodeURIComponent(options.category)}` : "";
     const data = await (await fetchWithTimeout(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=${options.limit}${category}`)).json();
-    return (data.products ?? []).map((p: any, i: number) => { const grade = String(p.nutriscore_grade || "unknown"); const gradeScore = ({ a: 9.2, b: 8.1, c: 7, d: 5.8, e: 4.2 } as Record<string, number>)[grade] ?? 6.5; return { id: p.code ? Number(String(p.code).replace(/\D/g, "").slice(-8)) || i : i, name: p.product_name || p.generic_name || "Unnamed product", brand: p.brands || "Unknown brand", category: humanize((p.categories_tags ?? []).filter((tag: string) => /^en:/i.test(tag)).at(-1) || p.categories_tags?.[0] || p.categories || "Food"), tags: [...new Set([...(p.categories_tags ?? []), ...(p.labels_tags ?? [])].slice(0, 12).map((tag: string) => tag.replace(/^en:/, "").replace(/[_-]+/g, " ").toLowerCase()))], price: Number(p.product_quantity) || 0, rating: gradeScore, stock: 0, reviews: Number(p.unique_scans_n) || 0, discount: 0, image: p.image_small_url }; });
+    return (data.products ?? []).map((p: any, i: number) => { const grade = String(p.nutriscore_grade || "unknown"); const gradeScore = ({ a: 9.2, b: 8.1, c: 7, d: 5.8, e: 4.2 } as Record<string, number>)[grade] ?? null; return { id: p.code ? Number(String(p.code).replace(/\D/g, "").slice(-8)) || i : i, name: p.product_name || p.generic_name || "Unnamed product", brand: p.brands || "Unknown brand", category: humanize((p.categories_tags ?? []).filter((tag: string) => /^en:/i.test(tag)).at(-1) || p.categories_tags?.[0] || p.categories || "Food"), tags: [...new Set([...(p.categories_tags ?? []), ...(p.labels_tags ?? [])].slice(0, 12).map((tag: string) => tag.replace(/^en:/, "").replace(/[_-]+/g, " ").toLowerCase()))], price: null, packageQuantity: p.product_quantity ? { value: Number.parseFloat(String(p.product_quantity).replace(",", ".")), unit: String(p.product_quantity).match(/[a-zA-Z]+/)?.[0] ?? null } : null, rating: null, stock: null, reviews: null, nutritionScore: gradeScore, scanCount: Number.isFinite(Number(p.unique_scans_n)) ? Number(p.unique_scans_n) : null, discount: null, image: p.image_small_url }; });
   },
 };
 
