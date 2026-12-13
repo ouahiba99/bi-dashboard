@@ -83,12 +83,12 @@ function optionalNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function normalizeNutritionGrade(value: unknown): "a" | "b" | "c" | "d" | "e" | null {
+export function normalizeNutritionGrade(value: unknown): "a" | "b" | "c" | "d" | "e" | null {
   const grade = String(value ?? "").trim().toLowerCase();
   return grade === "a" || grade === "b" || grade === "c" || grade === "d" || grade === "e" ? grade : null;
 }
 
-function mercadoLibreBrand(attributes: any[] | undefined): string {
+export function mercadoLibreBrand(attributes: any[] | undefined): string {
   const brand = (attributes ?? []).find((attribute) =>
     String(attribute.id ?? "").toUpperCase() === "BRAND" ||
     String(attribute.name ?? "").trim().toLowerCase() === "brand"
