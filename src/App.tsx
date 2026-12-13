@@ -97,15 +97,16 @@ export default function App() {
   }, [products, source]);
 
   const visibleProducts = useMemo(() => {
-    const filtered = products.filter((p) =>
-      (category === "All categories" || p.category === category) &&
-      (tag === "All tags" || (p.tags ?? []).includes(tag)) &&
-      (minRating === 0 || ((source === "openfood" ? p.nutritionScore : p.rating) !== null && (source === "openfood" ? p.nutritionScore : p.rating)! >= minRating))
-    );
+    const filtered = products.filter((p) => {
+      const score = source === "openfood" ? p.nutritionScore : p.rating;
+      return (category === "All categories" || p.category === category) &&
+        (tag === "All tags" || (p.tags ?? []).includes(tag)) &&
+        (minRating === 0 || (score ?? Number.NEGATIVE_INFINITY) >= minRating);
+    });
     if (sort === "price-low") return [...filtered].sort((a, b) => (primaryMeasure(a)?.value ?? Number.POSITIVE_INFINITY) - (primaryMeasure(b)?.value ?? Number.POSITIVE_INFINITY));
     if (sort === "price-high") return [...filtered].sort((a, b) => (primaryMeasure(b)?.value ?? Number.NEGATIVE_INFINITY) - (primaryMeasure(a)?.value ?? Number.NEGATIVE_INFINITY));
     if (sort === "rating") return [...filtered].sort((a, b) => (source === "openfood" ? b.nutritionScore ?? -1 : b.rating ?? -1) - (source === "openfood" ? a.nutritionScore ?? -1 : a.rating ?? -1));
-    if (sort === "reviews") return [...filtered].sort((a, b) => (b.reviews ?? -1) - (a.reviews ?? -1));
+    if (sort === "reviews") return [...filtered].sort((a, b) => (b.reviews ?? b.ratingCount ?? b.salesCount ?? b.scanCount ?? -1) - (a.reviews ?? a.ratingCount ?? a.salesCount ?? a.scanCount ?? -1));
     if (sort === "quality") return [...filtered].sort((a, b) => (b.qualityScore ?? 0) - (a.qualityScore ?? 0));
 
     const terms = submitted.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 1);
