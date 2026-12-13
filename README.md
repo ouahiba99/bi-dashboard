@@ -260,33 +260,43 @@ Displays the processed dataset through:
 
 **7. Fallback Layer**
 
-Provides source-specific offline snapshots when external APIs are unavailable or requests time out, allowing the dashboard to remain usable.
+Provides clearly labelled offline sample data when external APIs are unavailable or requests time out, allowing the dashboard to remain usable.
 
-### Common Product Data Model
+### Source-Aware Catalog Model
 
-Provider records are normalized into a common structure:
+The catalog no longer treats every numeric value as a product price. Normalized records retain source identity and use discriminated measurements so analytics can distinguish incompatible concepts.
 
-```text
-Product
-├── id
-├── name
-├── brand
-├── category
-├── tags
-├── price
-├── rating
-├── stock
-├── reviews
-├── discount
-├── image
-├── source
-├── measureLabel
-├── currency
-├── completeness
-└── qualityScore
-```
+Supported measurement kinds include:
 
-This abstraction enables consistent filtering, comparison, analytics, and visualization across heterogeneous sources.
+| Measurement | Meaning | Example unit |
+|---|---|---|
+| `price` | Retail listing price | USD, BRL |
+| `crypto_price` | Crypto asset market price | USD |
+| `market_cap` | Crypto market capitalization | USD |
+| `market_volume` | Crypto trading volume | USD |
+| `publication_year` | Book publication year | Year |
+| `package_quantity` | Food package quantity | g, ml, kg |
+| `circulating_supply` | Circulating crypto supply | Tokens |
+
+Provider-specific fields remain nullable when a source does not supply them. Missing ratings, stock, review counts, discounts, or quantities are not converted into zero or estimated values.
+
+#### Provider measurement rules
+
+| Provider | Primary measurement | Additional source metrics |
+|---|---|---|
+| DummyJSON | Retail price (USD) | Rating, inventory, review signals |
+| Fake Store | Retail price (USD) | Rating and rating count; inventory unavailable |
+| Mercado Libre (Brazil) | Listing price (BRL) | Available quantity and sold quantity where supplied |
+| EscuelaJS / Platzi Store | Retail price (USD) | No assumed rating or inventory |
+| Open Library | Publication year | Rating and rating count when supplied |
+| Open Food Facts | Package quantity with unit | Nutri-Score mapping and scan count when supplied |
+| CoinGecko | Crypto price (USD) | Market cap, market volume, circulating supply |
+| Makeup API | Retail price when supplied | Rating when supplied; no assumed inventory |
+
+The dashboard only aggregates measurements with compatible units. For package quantities, the comparison chart groups records by unit; summary statistics are withheld when the selected records contain incompatible units.
+
+Source URLs are retained where the provider supplies a record-level link or a stable record URL can be constructed.
+
 
 ## Resilience and Performance
 
@@ -299,7 +309,7 @@ The dashboard uses a lightweight request-management strategy to improve performa
 5. Successful responses are normalized, validated, and cached.
 6. Client-side filtering and sorting operate on normalized records.
 7. KPI calculations and visualizations update using the filtered dataset.
-8. If an API request fails, a source-specific offline snapshot is displayed with an explanatory status notice and retry option.
+8. If an API request fails, source-specific offline sample data is displayed with an explanatory status notice and retry option.
 
 ## Dashboard Controls
 
@@ -309,8 +319,8 @@ The dashboard uses a lightweight request-management strategy to improve performa
 | Source | Switch between integrated APIs |
 | Category | Filter records by category |
 | Tags | Narrow results using normalized tags |
-| Sort | Order records by relevance, price, rating, or reviews |
-| Minimum Rating | Filter by rating threshold |
+| Sort | Order records by relevance, the selected measurement, ratings, or available source signals |
+| Minimum Rating | Filter by rating threshold when the selected source provides ratings |
 | Result Limit | Configure the number of returned records |
 | Reset | Restore default dashboard filters |
 | Refresh | Retry the current live request |

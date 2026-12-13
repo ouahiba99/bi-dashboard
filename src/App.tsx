@@ -18,7 +18,17 @@ function Icon({ name }: { name: string }) {
 }
 
 const defaultQuery: Record<Source,string> = { dummy:"phone", fake:"", mercadolibre:"phone", platzi:"", openlibrary:"history", openfood:"chocolate", coingecko:"", makeup:"" };
-const measure = (n: number, s: Source) => s === "openlibrary" ? String(Math.round(n)) : sourceMetadata[s].currency === "USD" ? money(n) : n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+const primaryMeasure = (product: Product) => product.measurements?.[0] ?? null;
+const formatMeasure = (product: Product) => {
+  const measurement = primaryMeasure(product);
+  if (!measurement) return "—";
+  if (measurement.kind === "price" || measurement.kind === "crypto_price" || measurement.kind === "market_cap" || measurement.kind === "market_volume") {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: measurement.currency, maximumFractionDigits: 2 }).format(measurement.value);
+  }
+  if (measurement.kind === "package_quantity") return `${measurement.value.toLocaleString()} ${measurement.unit ?? "unit unavailable"}`;
+  if (measurement.kind === "circulating_supply") return `${measurement.value.toLocaleString()} ${measurement.unit}`;
+  return measurement.value.toLocaleString();
+};
 const csvCell = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replaceAll('"','""')}"`; };
 
 export default function App() {
@@ -50,10 +60,6 @@ export default function App() {
     const options: FetchOptions = { category, limit };
     const cacheKey = catalogCacheKey(source, submitted, category, limit);
     const cached = catalogCache.get(cacheKey);
-        <section className="analysis-strip"><div><span>Data completeness</span><strong>{loading?"—":`${Math.round(metrics.completeness)}%`}</strong></div><div><span>Quality score</span><strong>{loading?"—":`${Math.round(metrics.quality)}%`}</strong></div><div><span>Median measure</span><strong>{loading?"—":sourceMetadata[source].currency=== "USD"?money(metrics.medianPrice):metrics.medianPrice.toLocaleString()}</strong></div><div><span>Categories</span><strong>{loading?"—":metrics.categoryCount}</strong></div></section>
-        <section className="kpis"><article><div className="kpi-icon blue"><Icon name="grid"/></div><div><p>Matching products</p><strong>{loading?"—":metrics.count}</strong><small>from selected source</small></div></article><article><div className="kpi-icon violet"><Icon name="trend"/></div><div><p>{sourceMetadata[source].measureLabel}</p><strong>{loading?"—":sourceMetadata[source].currency=== "USD"?money(metrics.price):metrics.price.toLocaleString()}</strong><small>{sourceMetadata[source].currency=== "USD"?"source average":"normalized measure"}</small></div></article><article><div className="kpi-icon green"><Icon name="star"/></div><div><p>{source=== "openfood"?"Quality score":"Average rating"}</p><strong>{loading?"—":metrics.rating.toFixed(1)}{source!== "openfood"&&<em>/5</em>}</strong><small>customer score</small></div></article><article><div className="kpi-icon orange"><Icon name="box"/></div><div><p>{source=== "openfood"?"Scan activity":"Review volume"}</p><strong>{loading?"—":metrics.reviews.toLocaleString()}</strong><small>total signals</small></div></article></section>
-        <section className="grid"><article className="panel price-panel"><div className="panel-head"><div><p>Value comparison</p><h2>Highest {sourceMetadata[source].measureLabel.toLowerCase()}</h2></div><span>{topProducts.length} items</span></div>{loading?<div className="loading"><i/>Loading products…</div>:<EChart option={barOption} label="Product value comparison"/>}</article><article className="panel category-panel"><div className="panel-head"><div><p>Distribution</p><h2>By category</h2></div></div>{loading?<div className="loading"><i/>Loading products…</div>:<EChart option={pieOption} label="Category distribution"/>}</article><article className="panel rating-panel"><div className="panel-head"><div><p>Quality trend</p><h2>{source=== "openfood"?"Nutrition score":"Rating signal"}</h2></div></div>{loading?<div className="loading"><i/>Loading products…</div>:<EChart option={ratingOption} label="Product rating trend"/>}</article><article className="panel inventory-panel"><div className="panel-head"><div><p>Catalog</p><h2>Product details</h2></div><span>{visibleProducts.length} records</span></div><div className="table-wrap"><table><thead><tr><th>Record</th><th>Category</th><th>{sourceMetadata[source].measureLabel}</th><th>{source=== "openfood"?"Score":"Rating"}</th><th>Signals</th></tr></thead><tbody>{loading?<tr><td colSpan={5}>Loading live products…</td></tr>:visibleProducts.length===0?<tr><td colSpan={5}><div className="empty-state">No matching records. Try resetting filters or searching another term.</div></td></tr>:visibleProducts.slice((tablePage-1)*tablePageSize,tablePage*tablePageSize).map(p=><tr key={`${p.id}-${p.name}`}><td><div className="product"><div className="thumb">{p.image?<img src={p.image} alt=""/>:p.name.slice(0,1)}</div><div><strong>{p.name}</strong><small>{p.brand}</small></div></div></td><td><span className="category">{humanize(p.category)}</span></td><td>{p.currency=== "USD"?money(p.price):p.price.toLocaleString()}</td><td><span className="rating">★ {(p.rating ?? 0).toFixed(1)}</span></td><td>{p.reviews.toLocaleString()}</td></tr>)}</tbody></table></div>{!loading&&visibleProducts.length>0&&<div className="table-footer"><label>Rows<select value={tablePageSize} onChange={e=>setTablePageSize(Number(e.target.value))}><option value={8}>8</option><option value={16}>16</option><option value={24}>24</option></select></label><span>{Math.min((tablePage-1)*tablePageSize+1,visibleProducts.length)}–{Math.min(tablePage*tablePageSize,visibleProducts.length)} of {visibleProducts.length}</span><button type="button" onClick={()=>setTablePage(p=>Math.max(1,p-1))} disabled={tablePage===1}>Previous</button><button type="button" onClick={()=>setTablePage(p=>Math.min(Math.ceil(visibleProducts.length/tablePageSize),p+1))} disabled={tablePage*tablePageSize>=visibleProducts.length}>Next</button></div>}</article></section>
-
     if (cached) {
       setProducts(cached);
       setLatency(Math.round(performance.now() - started));
@@ -73,7 +79,7 @@ export default function App() {
       setProducts(getFallback(source, submitted));
       setIsFallback(true);
       setLatency(Math.round(performance.now() - started));
-      setError(`${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing an offline snapshot.`);
+      setError(`${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing offline sample data.`);
     }).finally(() => active && setLoading(false));
 
     return () => { active = false; };
@@ -91,15 +97,16 @@ export default function App() {
   }, [products, source]);
 
   const visibleProducts = useMemo(() => {
-    const filtered = products.filter((p) =>
-      (category === "All categories" || p.category === category) &&
-      (tag === "All tags" || (p.tags ?? []).includes(tag)) &&
-      p.rating >= minRating
-    );
-    if (sort === "price-low") return [...filtered].sort((a, b) => a.price - b.price);
-    if (sort === "price-high") return [...filtered].sort((a, b) => b.price - a.price);
-    if (sort === "rating") return [...filtered].sort((a, b) => b.rating - a.rating);
-    if (sort === "reviews") return [...filtered].sort((a, b) => b.reviews - a.reviews);
+    const filtered = products.filter((p) => {
+      const score = source === "openfood" ? p.nutritionScore : p.rating;
+      return (category === "All categories" || p.category === category) &&
+        (tag === "All tags" || (p.tags ?? []).includes(tag)) &&
+        (minRating === 0 || (score ?? Number.NEGATIVE_INFINITY) >= minRating);
+    });
+    if (sort === "price-low") return [...filtered].sort((a, b) => (primaryMeasure(a)?.value ?? Number.POSITIVE_INFINITY) - (primaryMeasure(b)?.value ?? Number.POSITIVE_INFINITY));
+    if (sort === "price-high") return [...filtered].sort((a, b) => (primaryMeasure(b)?.value ?? Number.NEGATIVE_INFINITY) - (primaryMeasure(a)?.value ?? Number.NEGATIVE_INFINITY));
+    if (sort === "rating") return [...filtered].sort((a, b) => (source === "openfood" ? b.nutritionScore ?? -1 : b.rating ?? -1) - (source === "openfood" ? a.nutritionScore ?? -1 : a.rating ?? -1));
+    if (sort === "reviews") return [...filtered].sort((a, b) => (b.reviews ?? b.ratingCount ?? b.salesCount ?? b.scanCount ?? -1) - (a.reviews ?? a.ratingCount ?? a.salesCount ?? a.scanCount ?? -1));
     if (sort === "quality") return [...filtered].sort((a, b) => (b.qualityScore ?? 0) - (a.qualityScore ?? 0));
 
     const terms = submitted.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 1);
@@ -116,24 +123,40 @@ export default function App() {
       }
       return score;
     };
-    return [...filtered].sort((a, b) => relevance(b) - relevance(a) || (b.qualityScore ?? 0) - (a.qualityScore ?? 0) || b.reviews - a.reviews);
-  }, [products, category, tag, minRating, sort]);
+    return [...filtered].sort((a, b) => relevance(b) - relevance(a) || (b.qualityScore ?? 0) - (a.qualityScore ?? 0) || (b.reviews ?? -1) - (a.reviews ?? -1));
+  }, [products, category, tag, minRating, sort, source]);
 
   const metrics = useMemo(() => {
     const count = visibleProducts.length;
-    const average = (key: keyof Product) => count ? visibleProducts.reduce((sum, p) => sum + Number(p[key]), 0) / count : 0;
-    const rating = average("rating");
-    const price = average("price");
-    const reviews = visibleProducts.reduce((sum, p) => sum + p.reviews, 0);
-    const stock = visibleProducts.reduce((sum, p) => sum + p.stock, 0);
-    const sortedPrices = visibleProducts.map((p) => p.price).filter((value) => value >= 0).sort((a, b) => a - b);
-    const middle = Math.floor(sortedPrices.length / 2);
-    const medianPrice = sortedPrices.length ? (sortedPrices.length % 2 ? sortedPrices[middle] : (sortedPrices[middle - 1] + sortedPrices[middle]) / 2) : 0;
+    const average = (values: Array<number | null | undefined>): number | null => {
+      const present = values.filter((value): value is number => value !== null && value !== undefined && Number.isFinite(value));
+      return present.length ? present.reduce((sum, value) => sum + value, 0) / present.length : null;
+    };
+    const rating = average(visibleProducts.map((p) => source === "openfood" ? p.nutritionScore : p.rating));
+    const primaryMeasurements = visibleProducts.map(primaryMeasure).filter((measurement) => measurement !== null);
+    const hasUnspecifiedUnit = primaryMeasurements.some((measurement) => "unit" in measurement && !measurement.unit);
+    const measureUnits = new Set(primaryMeasurements.map((measurement) => {
+      if ("currency" in measurement) return measurement.currency;
+      if ("unit" in measurement) return measurement.unit;
+      return measurement.kind;
+    }));
+    const measureValues = !hasUnspecifiedUnit && measureUnits.size <= 1
+      ? visibleProducts.map((p) => primaryMeasure(p)?.value ?? null)
+      : [];
+    const price = average(measureValues);
+    const reviews = visibleProducts.reduce((sum, p) => sum + (p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount ?? 0), 0);
+    const marketCap = average(visibleProducts.map((p) => p.marketCap));
+    const stock = visibleProducts.reduce((sum, p) => sum + (p.stock ?? 0), 0);
+    const sortedValues = measureValues.filter((value): value is number => value !== null && Number.isFinite(value)).sort((a, b) => a - b);
+    const middle = Math.floor(sortedValues.length / 2);
+    const medianPrice = sortedValues.length
+      ? (sortedValues.length % 2 ? sortedValues[middle] : (sortedValues[middle - 1] + sortedValues[middle]) / 2)
+      : null;
     const completeness = count ? visibleProducts.reduce((sum, p) => sum + (p.completeness ?? 0), 0) / count : 0;
     const quality = count ? visibleProducts.reduce((sum, p) => sum + (p.qualityScore ?? 0), 0) / count : 0;
     const categoryCount = new Set(visibleProducts.map((p) => p.category)).size;
-    return { count, rating, price, medianPrice, reviews, stock, completeness, quality, categoryCount };
-  }, [visibleProducts]);
+    return { count, rating, price, medianPrice, reviews, marketCap, stock, completeness, quality, categoryCount };
+  }, [visibleProducts, source]);
 
   const categoryData = useMemo(() => {
     const map = new Map<string, number>();
@@ -144,14 +167,26 @@ export default function App() {
     return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   }, [visibleProducts]);
 
-  const topProducts = useMemo(() => [...visibleProducts].sort((a, b) => b.price - a.price).slice(0, 8), [visibleProducts]);
+  const topProducts = useMemo(() => {
+    const measured = visibleProducts.filter((p) => primaryMeasure(p) !== null);
+    const firstMeasurement = measured.map(primaryMeasure).find((measurement) => measurement?.kind === "package_quantity");
+    const comparable = firstMeasurement?.kind === "package_quantity"
+      ? firstMeasurement.unit
+        ? measured.filter((p) => {
+            const measurement = primaryMeasure(p);
+            return measurement?.kind === "package_quantity" && measurement.unit === firstMeasurement.unit;
+          })
+        : []
+      : measured;
+    return [...comparable].sort((a, b) => (primaryMeasure(b)?.value ?? 0) - (primaryMeasure(a)?.value ?? 0)).slice(0, 8);
+  }, [visibleProducts]);
 
   const barOption: EChartsOption = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
     grid: { left: 8, right: 16, top: 18, bottom: 35, containLabel: true },
-    xAxis: { type: "value", splitLine: { lineStyle: { color: "#edf0f4" } }, axisLabel: { color: "#8b95a5", formatter: (v: number) => sourceMetadata[source].currency === "USD" ? `$${v}` : `${v}` } },
+    xAxis: { type: "value", splitLine: { lineStyle: { color: "#edf0f4" } }, axisLabel: { color: "#8b95a5", formatter: (v: number) => sourceMetadata[source].currency === "USD" ? `${v}` : sourceMetadata[source].currency === "BRL" ? `R${v}` : `${v}` } },
     yAxis: { type: "category", inverse: true, data: topProducts.map((p) => p.name.length > 26 ? `${p.name.slice(0, 26)}…` : p.name), axisLabel: { color: "#667085", width: 150, overflow: "truncate" } },
-    series: [{ type: "bar", data: topProducts.map((p) => p.price), barWidth: 13, itemStyle: { borderRadius: [0, 5, 5, 0], color: "#2563eb" }, label: { show: true, position: "right", formatter: (p) => sourceMetadata[source].currency === "USD" ? money(Number(p.value)) : Number(p.value).toLocaleString(), color: "#667085", fontSize: 11 } }],
+    series: [{ type: "bar", data: topProducts.map((p) => primaryMeasure(p)?.value ?? 0), barWidth: 13, itemStyle: { borderRadius: [0, 5, 5, 0], color: "#2563eb" }, label: { show: true, position: "right", formatter: (p) => sourceMetadata[source].currency === "USD" ? money(Number(p.value)) : sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: "BRL", maximumFractionDigits: 2 }).format(Number(p.value)) : Number(p.value).toLocaleString(), color: "#667085", fontSize: 11 } }],
   };
 
   const pieOption: EChartsOption = {
@@ -165,8 +200,9 @@ export default function App() {
     const bucketCount = 5;
     const counts = Array.from({ length: bucketCount }, () => 0);
     visibleProducts.forEach((product) => {
-      if (product.rating <= 0) return;
-      const index = Math.min(bucketCount - 1, Math.floor((product.rating / maxScore) * bucketCount));
+      const score = source === "openfood" ? product.nutritionScore : product.rating;
+      if (score === null || score === undefined || score <= 0) return;
+      const index = Math.min(bucketCount - 1, Math.floor((score / maxScore) * bucketCount));
       counts[index] += 1;
     });
     return counts.map((count, index) => ({
@@ -196,8 +232,12 @@ export default function App() {
   }
 
   function exportVisibleRecords() {
-    const headers = ["name", "brand", "category", "tags", "measure", "value", "rating", "stock", "reviews", "discount", "source"];
-    const rows = visibleProducts.map((p) => [p.name, p.brand, p.category, (p.tags ?? []).join(" | "), p.measureLabel ?? sourceMetadata[source].measureLabel, p.price, p.rating, p.stock, p.reviews, p.discount, p.source ?? source]);
+    const headers = ["id", "name", "brand", "category", "tags", "measurement_kind", "measurement_value", "measurement_unit_or_currency", "rating", "rating_count", "inventory_count", "sales_count", "nutrition_score", "market_cap_usd", "market_volume_usd", "source_url", "source"];
+    const rows = visibleProducts.map((p) => {
+      const measurement = primaryMeasure(p);
+      const unit = measurement && "currency" in measurement ? measurement.currency : measurement && "unit" in measurement ? measurement.unit : "";
+      return [p.id, p.name, p.brand, p.category, (p.tags ?? []).join(" | "), measurement?.kind ?? "", measurement?.value ?? null, unit, p.rating, p.ratingCount, p.stock, p.salesCount, p.nutritionScore, p.marketCap, p.marketVolume, p.sourceUrl, p.source ?? source];
+    });
     const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
@@ -213,7 +253,7 @@ export default function App() {
     <main className="dashboard">
       <header className="topbar">
         <div className="brand"><div className="brand-mark">B</div><span>BI<span>dash</span></span></div>
-        <div className={`live ${isFallback ? "fallback" : ""}`}><i /> {loading ? "Loading data" : isFallback ? "Offline snapshot" : cacheHit ? "Cached data" : "Live data"}</div>
+        <div className={`live ${isFallback ? "fallback" : ""}`}><i /> {loading ? "Loading data" : isFallback ? "Offline sample data" : cacheHit ? "Cached data" : "Live data"}</div>
       </header>
 
       <section className="toolbar">
@@ -243,8 +283,8 @@ export default function App() {
         <section className="filterbar" aria-label="Catalog controls">
           <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}><option value="All categories">All categories</option>{categoryOptions.filter((value) => value !== "All categories").map((value) => <option key={value} value={value}>{humanize(value)}</option>)}</select></label>
           <label>Tag<select value={tag} onChange={(e) => setTag(e.target.value)}><option value="All tags">All tags</option>{tagOptions.filter((value) => value !== "All tags").map((value) => <option key={value} value={value}>{humanize(value)}</option>)}</select></label>
-          <label>Sort<select value={sort} onChange={(e) => setSort(e.target.value)}><option value="relevance">Relevance</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="rating">Highest rating</option><option value="reviews">Most reviews</option><option value="quality">Highest quality</option></select></label>
-          <label>Minimum rating<select value={minRating} onChange={(e) => setMinRating(Number(e.target.value))}><option value={0}>Any rating</option><option value={3}>3+</option><option value={4}>4+</option><option value={4.5}>4.5+</option></select></label>
+          <label>Sort<select value={sort} onChange={(e) => setSort(e.target.value)}><option value="relevance">Relevance</option><option value="price-low">{sourceMetadata[source].measureLabel}: low to high</option><option value="price-high">{sourceMetadata[source].measureLabel}: high to low</option><option value="rating">{source === "openfood" ? "Highest nutrition score" : "Highest rating"}</option><option value="reviews">{source === "openfood" ? "Most scans" : source === "mercadolibre" ? "Most sold" : "Most reviews / ratings"}</option><option value="quality">Highest quality</option></select></label>
+          <label>{source === "openfood" ? "Minimum nutrition score" : "Minimum rating"}<select disabled={source === "mercadolibre" || source === "platzi" || source === "coingecko"} value={minRating} onChange={(e) => setMinRating(Number(e.target.value))}><option value={0}>Any score</option><option value={3}>3+</option><option value={4}>4+</option><option value={4.5}>4.5+</option></select></label>
           <label>Results<select value={limit} onChange={(e) => setLimit(Number(e.target.value))}><option value={10}>10</option><option value={30}>30</option><option value={50}>50</option><option value={100}>100</option></select></label>
           <button type="button" className="reset" onClick={() => { setCategory("All categories"); setTag("All tags"); setSort("relevance"); setMinRating(0); setLimit(30); }}>Reset</button>
           <button type="button" className="export" onClick={exportVisibleRecords} disabled={loading || visibleProducts.length === 0}>Export CSV</button>
@@ -261,24 +301,24 @@ export default function App() {
         <section className="analysis-strip" aria-label="Data quality summary">
           <div><span>Data completeness</span><strong>{loading ? "—" : `${Math.round(metrics.completeness)}%`}</strong></div>
           <div><span>Quality score</span><strong>{loading ? "—" : `${Math.round(metrics.quality)}%`}</strong></div>
-          <div><span>Median measure</span><strong>{loading ? "—" : sourceMetadata[source].currency === "USD" ? money(metrics.medianPrice) : metrics.medianPrice.toLocaleString()}</strong></div>
+          <div><span>Median measure</span><strong>{loading ? "—" : metrics.medianPrice === null ? "—" : source === "openfood" ? metrics.medianPrice.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.medianPrice) : metrics.medianPrice.toLocaleString()}</strong></div>
           <div><span>Categories</span><strong>{loading ? "—" : metrics.categoryCount}</strong></div>
         </section>
 
         <section className="kpis">
           <article><div className="kpi-icon blue"><Icon name="grid" /></div><div><p>Matching products</p><strong>{loading ? "—" : metrics.count}</strong><small>from selected source</small></div></article>
-          <article><div className="kpi-icon violet"><Icon name="trend" /></div><div><p>{sourceMetadata[source].measureLabel}</p><strong>{loading ? "—" : sourceMetadata[source].currency === "USD" ? money(metrics.price) : metrics.price.toLocaleString()}</strong><small>{sourceMetadata[source].currency === "USD" ? "source average" : "normalized measure"}</small></div></article>
-          <article><div className="kpi-icon green"><Icon name="star" /></div><div><p>{source === "openfood" ? "Quality score" : "Average rating"}</p><strong>{loading ? "—" : metrics.rating.toFixed(1)}{source !== "openfood" && <em>/5</em>}</strong><small>customer score</small></div></article>
-          <article><div className="kpi-icon orange"><Icon name="box" /></div><div><p>{source === "openfood" ? "Scan activity" : "Review volume"}</p><strong>{loading ? "—" : metrics.reviews.toLocaleString()}</strong><small>total signals</small></div></article>
+          <article><div className="kpi-icon violet"><Icon name="trend" /></div><div><p>{sourceMetadata[source].measureLabel}</p><strong>{loading ? "—" : metrics.price === null ? "—" : source === "openfood" ? metrics.price.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.price) : metrics.price.toLocaleString()}</strong><small>{"average of the displayed measurement"}</small></div></article>
+          <article><div className="kpi-icon green"><Icon name="star" /></div><div><p>{source === "openfood" ? "Nutrition score" : source === "coingecko" || source === "platzi" || source === "mercadolibre" ? "Rating unavailable" : "Average rating"}</p><strong>{loading ? "—" : (metrics.rating?.toFixed(1) ?? "—")}{source !== "openfood" && <em>/5</em>}</strong><small>{source === "openfood" ? "Mapped from source Nutri-Score grade" : source === "coingecko" || source === "platzi" || source === "mercadolibre" ? "Not provided by this source" : "Source-provided customer rating"}</small></div></article>
+          <article><div className="kpi-icon orange"><Icon name="box" /></div><div><p>{source === "openfood" ? "Scan activity" : source === "coingecko" ? "Average market capitalization (USD)" : source === "mercadolibre" ? "Sales count" : "Review volume"}</p><strong>{loading ? "—" : source === "coingecko" ? (metrics.marketCap === null ? "—" : money(metrics.marketCap)) : metrics.reviews.toLocaleString()}</strong><small>total signals</small></div></article>
         </section>
 
         <section className="grid">
-          <article className="panel price-panel"><div className="panel-head"><div><p>Value comparison</p><h2>Highest {sourceMetadata[source].measureLabel.toLowerCase()}</h2></div><span>{topProducts.length} items</span></div>{loading ? <div className="loading"><i />Loading products…</div> : <EChart option={barOption} label="Product price comparison" />}</article>
+          <article className="panel price-panel"><div className="panel-head"><div><p>Value comparison</p><h2>Highest {sourceMetadata[source].measureLabel.toLowerCase()}</h2></div><span>{topProducts.length} items</span></div>{loading ? <div className="loading"><i />Loading products…</div> : <EChart option={barOption} label="Catalog measurement comparison" />}</article>
           <article className="panel category-panel"><div className="panel-head"><div><p>Distribution</p><h2>By category</h2></div></div>{loading ? <div className="loading"><i />Loading products…</div> : <EChart option={pieOption} label="Category distribution" />}</article>
-          <article className="panel rating-panel"><div className="panel-head"><div><p>Quality trend</p><h2>{source === "openfood" ? "Nutrition score" : "Rating signal"}</h2></div></div>{loading ? <div className="loading"><i />Loading products…</div> : <EChart option={ratingOption} label="Product rating trend" />}</article>
+          <article className="panel rating-panel"><div className="panel-head"><div><p>Quality trend</p><h2>{source === "openfood" ? "Nutrition score" : "Rating distribution"}</h2></div></div>{loading ? <div className="loading"><i />Loading products…</div> : <EChart option={ratingOption} label="Product rating trend" />}</article>
           <article className="panel inventory-panel"><div className="panel-head"><div><p>Catalog</p><h2>Product details</h2></div><span>{visibleProducts.length} records</span></div>
-            <div className="table-wrap"><table><thead><tr><th>Record</th><th>Category</th><th>{sourceMetadata[source].measureLabel}</th><th>{source === "openfood" ? "Score" : "Rating"}</th><th>Signals</th></tr></thead><tbody>
-              {loading ? <tr><td colSpan={5}>Loading live products…</td></tr> : visibleProducts.length === 0 ? <tr><td colSpan={5}><div className="empty-state">No matching records. Try resetting filters or searching another term.</div></td></tr> : visibleProducts.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize).map((p) => <tr key={`${p.id}-${p.name}`}><td><div className="product"><div className="thumb">{p.image ? <img src={p.image} alt="" /> : p.name.slice(0, 1)}</div><div><strong>{p.name}</strong><small>{p.brand}</small></div></div></td><td><span className="category">{humanize(p.category)}</span></td><td>{p.currency === "USD" ? money(p.price) : p.price.toLocaleString()}</td><td><span className="rating">★ {p.rating.toFixed(1)}</span></td><td>{p.reviews.toLocaleString()}</td></tr>)}
+            <div className="table-wrap"><table><thead><tr><th>Record</th><th>Category</th><th>{sourceMetadata[source].measureLabel}</th><th>{source === "openfood" ? "Nutrition score" : "Rating"}</th><th>Signals</th></tr></thead><tbody>
+              {loading ? <tr><td colSpan={5}>Loading live products…</td></tr> : visibleProducts.length === 0 ? <tr><td colSpan={5}><div className="empty-state">No matching records. Try resetting filters or searching another term.</div></td></tr> : visibleProducts.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize).map((p) => <tr key={`${p.id}-${p.name}`}><td><div className="product"><div className="thumb">{p.image ? <img src={p.image} alt="" /> : p.name.slice(0, 1)}</div><div><strong>{p.name}</strong><small>{p.brand}</small></div></div></td><td><span className="category">{humanize(p.category)}</span></td><td>{formatMeasure(p)}</td><td><span className="rating">★ {source === "openfood" ? (p.nutritionScore === null ? "—" : p.nutritionScore.toFixed(1)) : (p.rating === null ? "—" : p.rating.toFixed(1))}</span></td><td>{(p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount)?.toLocaleString() ?? "—"}</td></tr>)}
             </tbody></table></div>
             {!loading && visibleProducts.length > 0 && <div className="table-footer"><label>Rows<select value={tablePageSize} onChange={(e) => setTablePageSize(Number(e.target.value))}><option value={8}>8</option><option value={16}>16</option><option value={24}>24</option></select></label><span>{Math.min((tablePage - 1) * tablePageSize + 1, visibleProducts.length)}–{Math.min(tablePage * tablePageSize, visibleProducts.length)} of {visibleProducts.length}</span><button type="button" onClick={() => setTablePage((page) => Math.max(1, page - 1))} disabled={tablePage === 1}>Previous</button><button type="button" onClick={() => setTablePage((page) => Math.min(Math.ceil(visibleProducts.length / tablePageSize), page + 1))} disabled={tablePage * tablePageSize >= visibleProducts.length}>Next</button></div>}
           </article>
