@@ -179,8 +179,9 @@ export default function App() {
     const bucketCount = 5;
     const counts = Array.from({ length: bucketCount }, () => 0);
     visibleProducts.forEach((product) => {
-      if (product.rating === null || product.rating <= 0) return;
-      const index = Math.min(bucketCount - 1, Math.floor((product.rating / maxScore) * bucketCount));
+      const score = source === "openfood" ? product.nutritionScore : product.rating;
+      if (score === null || score === undefined || score <= 0) return;
+      const index = Math.min(bucketCount - 1, Math.floor((score / maxScore) * bucketCount));
       counts[index] += 1;
     });
     return counts.map((count, index) => ({
@@ -210,8 +211,12 @@ export default function App() {
   }
 
   function exportVisibleRecords() {
-    const headers = ["name", "brand", "category", "tags", "measure", "value", "rating", "stock", "reviews", "discount", "source"];
-    const rows = visibleProducts.map((p) => [p.name, p.brand, p.category, (p.tags ?? []).join(" | "), p.measureLabel ?? sourceMetadata[source].measureLabel, primaryMeasure(p)?.value ?? null, p.rating, p.stock, p.reviews, p.discount, p.source ?? source]);
+    const headers = ["id", "name", "brand", "category", "tags", "measurement_kind", "measurement_value", "measurement_unit_or_currency", "rating", "rating_count", "inventory_count", "sales_count", "nutrition_score", "market_cap_usd", "market_volume_usd", "source_url", "source"];
+    const rows = visibleProducts.map((p) => {
+      const measurement = primaryMeasure(p);
+      const unit = measurement && "currency" in measurement ? measurement.currency : measurement && "unit" in measurement ? measurement.unit : "";
+      return [p.id, p.name, p.brand, p.category, (p.tags ?? []).join(" | "), measurement?.kind ?? "", measurement?.value ?? null, unit, p.rating, p.ratingCount, p.stock, p.salesCount, p.nutritionScore, p.marketCap, p.marketVolume, p.sourceUrl, p.source ?? source];
+    });
     const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
@@ -283,7 +288,7 @@ export default function App() {
           <article><div className="kpi-icon blue"><Icon name="grid" /></div><div><p>Matching products</p><strong>{loading ? "—" : metrics.count}</strong><small>from selected source</small></div></article>
           <article><div className="kpi-icon violet"><Icon name="trend" /></div><div><p>{sourceMetadata[source].measureLabel}</p><strong>{loading ? "—" : metrics.price === null ? "—" : source === "openfood" ? metrics.price.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.price) : metrics.price.toLocaleString()}</strong><small>{"average of the displayed measurement"}</small></div></article>
           <article><div className="kpi-icon green"><Icon name="star" /></div><div><p>{source === "openfood" ? "Nutrition score" : "Average rating"}</p><strong>{loading ? "—" : (metrics.rating?.toFixed(1) ?? "—")}{source !== "openfood" && <em>/5</em>}</strong><small>customer score</small></div></article>
-          <article><div className="kpi-icon orange"><Icon name="box" /></div><div><p>{source === "openfood" ? "Scan activity" : source === "coingecko" ? "Market capitalization (USD)" : "Review volume"}</p><strong>{loading ? "—" : source === "coingecko" ? (metrics.marketCap === null ? "—" : money(metrics.marketCap)) : metrics.reviews.toLocaleString()}</strong><small>total signals</small></div></article>
+          <article><div className="kpi-icon orange"><Icon name="box" /></div><div><p>{source === "openfood" ? "Scan activity" : source === "coingecko" ? "Market capitalization (USD)" : "Review volume"}</p><strong>{loading ? "—" : source === "coingecko" ? (metrics.marketCap === null ? "—" : money(metrics.marketCap)) : source === "coingecko" ? (metrics.marketCap === null ? "—" : money(metrics.marketCap)) : metrics.reviews.toLocaleString()}</strong><small>total signals</small></div></article>
         </section>
 
         <section className="grid">
