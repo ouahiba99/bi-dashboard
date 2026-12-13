@@ -1,3 +1,7 @@
+import { z } from "zod";
+
+export type Source = "dummy" | "fake" | "mercadolibre" | "platzi" | "openlibrary" | "openfood" | "coingecko" | "makeup";
+
 
 export type Product = {
   id: number;
