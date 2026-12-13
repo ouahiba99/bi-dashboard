@@ -154,7 +154,7 @@ async function fetchJsonWithTimeout(url: string, signal?: AbortSignal, timeoutMs
   if (signal?.aborted) controller.abort();
   else signal?.addEventListener("abort", abortFromCaller, { once: true });
 
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) throw new Error(`Request failed (${response.status})`);
@@ -165,7 +165,7 @@ async function fetchJsonWithTimeout(url: string, signal?: AbortSignal, timeoutMs
     if (controller.signal.aborted) throw new Error("The source took too long to respond");
     throw error;
   } finally {
-    window.clearTimeout(timer);
+    globalThis.clearTimeout(timer);
     signal?.removeEventListener("abort", abortFromCaller);
   }
 }
@@ -359,6 +359,9 @@ function subscribeToRequest(request: InFlightRequest, signal?: AbortSignal): Pro
 }
 
 export function fetchCatalog(source: Source, query: string, options: FetchOptions): Promise<Product[]> {
+  if (options.signal?.aborted) {
+    return Promise.reject(new DOMException("The request was cancelled", "AbortError"));
+  }
   const key = catalogCacheKey(source, query, options.category, options.limit);
   let request = inFlightRequests.get(key);
 
