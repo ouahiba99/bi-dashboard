@@ -33,7 +33,7 @@ export interface CatalogItem {
   ratingCount: number | null;
   inventoryCount: number | null;
   salesCount: number | null;
-  nutritionScore: number | null;
+  nutritionGrade: "a" | "b" | "c" | "d" | "e" | null;
   scanCount: number | null;
   discountPercent: number | null;
   fetchedAt: string;
