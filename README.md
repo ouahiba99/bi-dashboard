@@ -33,6 +33,9 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 
 ### Performance & Reliability
 - Five-minute in-memory response caching.
+- Lazy-loaded ECharts visualizations so chart code is fetched separately from the initial application bundle.
+- Separate React and ECharts vendor chunks in production builds.
+- Deferred product-image loading with asynchronous image decoding.
 - Request deduplication.
 - Eight-second API request timeout.
 - Response latency and cache-status indicators.
@@ -334,6 +337,8 @@ The application uses:
 - An eight-second request timeout.
 - In-memory caching for five minutes.
 - Request deduplication for identical in-flight requests.
+- Lazy-loaded chart components and separately bundled visualization dependencies.
+- Browser-native lazy loading and asynchronous decoding for product thumbnails.
 - Offline fallback datasets for unavailable providers.
 
 API-specific filtering capabilities vary depending on the source. Some operations are performed client-side after data retrieval.
