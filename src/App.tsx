@@ -1293,6 +1293,15 @@ export default function App() {
                                     alt=""
                                     loading="lazy"
                                     decoding="async"
+                                    onError={(event) => {
+                                      const image = event.currentTarget;
+                                      if (image.dataset.originalFallback !== "true" && p.image) {
+                                        image.dataset.originalFallback = "true";
+                                        image.src = p.image;
+                                      } else {
+                                        image.hidden = true;
+                                      }
+                                    }}
                                     width={38}
                                     height={38}
                                   />
