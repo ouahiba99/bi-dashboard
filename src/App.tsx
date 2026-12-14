@@ -210,7 +210,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-
+    const controller = new AbortController();
     setLoading(true);
     setError("");
     setCacheHit(false);
@@ -232,35 +232,23 @@ export default function App() {
       };
     }
 
-    fetchCatalog(source, submitted, options)
-      .then((items) => {
-        if (!active) return;
-
-        catalogCache.set(cacheKey, items);
-        setProducts(items);
-        setLatency(Math.round(performance.now() - started));
-
-        if (!items.length) {
-          setError(
-            `No products found for “${submitted}”. Try another search or category.`
-          );
-        }
-      })
-      .catch((caught: unknown) => {
-        if (!active) return;
-
-        setProducts(getFallback(source, submitted));
-        setIsFallback(true);
-        setLatency(Math.round(performance.now() - started));
-
-        setError(
-          `${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing offline sample data.`
-        );
-      })
-      .finally(() => active && setLoading(false));
+    fetchCatalog(source, submitted, { ...options, signal: controller.signal }).then((items) => {
+      if (!active) return;
+      catalogCache.set(cacheKey, items);
+      setProducts(items);
+      setLatency(Math.round(performance.now() - started));
+      if (!items.length) setError(`No products found for “${submitted}”. Try another search or category.`);
+    }).catch((caught: unknown) => {
+      if (!active) return;
+      setProducts(getFallback(source, submitted));
+      setIsFallback(true);
+      setLatency(Math.round(performance.now() - started));
+      setError(`${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing offline sample data.`);
+    }).finally(() => active && setLoading(false));
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [source, submitted, category, limit, retryKey]);
 
