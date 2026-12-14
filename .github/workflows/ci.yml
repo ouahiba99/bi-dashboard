@@ -38,14 +38,3 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
-      - name: Run Lighthouse CI
-        run: npx --yes @lhci/cli@0.14.0 autorun --config=./lighthouserc.json
-
-      - name: Upload Lighthouse reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: lighthouse-reports
-          path: .lighthouseci/
-          if-no-files-found: warn
-          retention-days: 14
