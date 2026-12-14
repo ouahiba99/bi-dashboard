@@ -203,13 +203,24 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
     const brand = String(record.brand || "Unknown brand").trim() || "Unknown brand";
     const tags = [...new Set((record.tags ?? []).map((tag) => String(tag).trim().toLowerCase()).filter(Boolean))];
     const price = finiteOrNull(record.price);
-    const publicationYear = finiteOrNull(record.publicationYear);
+    const ratingValue = finiteOrNull(record.rating);
+    const discountValue = finiteOrNull(record.discount);
+    const publicationYearValue = finiteOrNull(record.publicationYear);
+    const publicationYear = publicationYearValue !== null && Number.isInteger(publicationYearValue)
+      ? publicationYearValue
+      : null;
     const packageQuantity = record.packageQuantity && finiteOrNull(record.packageQuantity.value) !== null
-      ? { value: Number(record.packageQuantity.value), unit: record.packageQuantity.unit || null }
+      ? { value: Number(record.packageQuantity.value), unit: typeof record.packageQuantity.unit === "string" && record.packageQuantity.unit.trim() ? record.packageQuantity.unit.trim() : null }
       : null;
     const marketCap = finiteOrNull(record.marketCap);
     const marketVolume = finiteOrNull(record.marketVolume);
     const circulatingSupply = finiteOrNull(record.circulatingSupply);
+    const image = typeof record.image === "string" && record.image.trim()
+      ? record.image.trim()
+      : undefined;
+    const sourceUrl = typeof record.sourceUrl === "string" && record.sourceUrl.trim()
+      ? record.sourceUrl.trim()
+      : null;
 
     const measurements: Measurement[] = [];
     if (price !== null && (source === "dummy" || source === "fake" || source === "mercadolibre" || source === "platzi" || source === "makeup")) {
@@ -224,19 +235,20 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
 
     const normalized: Product = {
       ...record,
-      id: Number.isFinite(record.id) ? record.id : 0,
+      id: Number.isFinite(record.id) && record.id >= 0 ? record.id : 0,
       name,
       brand,
       category,
       tags,
       price,
-      rating: finiteOrNull(record.rating),
+      rating: ratingValue !== null && ratingValue <= 10 ? ratingValue : null,
       stock: finiteOrNull(record.stock),
       reviews: finiteOrNull(record.reviews),
-      discount: finiteOrNull(record.discount),
+      discount: discountValue !== null && discountValue <= 100 ? discountValue : null,
       source,
       measureLabel: metadata.measureLabel,
       currency: source === "mercadolibre" ? "BRL" : metadata.currency,
+      image,
       measurements,
       publicationYear,
       packageQuantity,
@@ -247,7 +259,7 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
       scanCount: finiteOrNull(record.scanCount),
       salesCount: finiteOrNull(record.salesCount),
       ratingCount: finiteOrNull(record.ratingCount),
-      sourceUrl: record.sourceUrl ?? null,
+      sourceUrl,
       completeness: 0,
       qualityScore: 0,
     };
