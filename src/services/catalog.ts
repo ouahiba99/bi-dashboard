@@ -134,7 +134,7 @@ export function humanize(value: string) {
 }
 
 class CatalogCache {
-  private entries = new Map<string, { value: Product[]; expiresAt: number }>();
+  private entries = new Map<string, { value: Product[]; expiresAt: number; fetchedAt: number }>();
   get(key: string): Product[] | undefined {
     const entry = this.entries.get(key);
     if (!entry) return undefined;
