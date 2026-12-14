@@ -153,25 +153,93 @@ class CatalogCache {
 }
 export const catalogCache = new CatalogCache();
 
-async function fetchJsonWithTimeout(url: string, signal?: AbortSignal, timeoutMs = 8000): Promise<any> {
-  const controller = new AbortController();
-  const abortFromCaller = () => controller.abort();
-  if (signal?.aborted) controller.abort();
-  else signal?.addEventListener("abort", abortFromCaller, { once: true });
+class ProviderResponseError extends Error {
+  readonly status: number;
+  readonly retryAfterMs: number | null;
 
-  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`Request failed (${response.status})`);
-    // Keep the timeout active until the response body has been fully consumed.
-    return await response.json();
-  } catch (error) {
+  constructor(message: string, status: number, retryAfterMs: number | null) {
+    super(message);
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
+    this.name = "ProviderResponseError";
+  }
+}
+
+function parseRetryAfter(value: string | null): number | null {
+  if (!value) return null;
+  const seconds = Number(value);
+  const delay = Number.isFinite(seconds)
+    ? seconds * 1000
+    : Date.parse(value) - Date.now();
+  return Number.isFinite(delay) ? Math.min(15_000, Math.max(0, delay)) : null;
+}
+
+function waitForRetry(delayMs: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(new DOMException("The request was cancelled", "AbortError"));
+  return new Promise((resolve, reject) => {
+    const timer = globalThis.setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, delayMs);
+    const onAbort = () => {
+      globalThis.clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      reject(new DOMException("The request was cancelled", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+export async function fetchJsonWithTimeout(
+  url: string,
+  signal?: AbortSignal,
+  timeoutMs = 8000,
+  maxRetries = 2
+): Promise<any> {
+  let attempt = 0;
+
+  while (true) {
     if (signal?.aborted) throw new DOMException("The request was cancelled", "AbortError");
-    if (controller.signal.aborted) throw new Error("The source took too long to respond");
-    throw error;
-  } finally {
-    globalThis.clearTimeout(timer);
-    signal?.removeEventListener("abort", abortFromCaller);
+
+    const controller = new AbortController();
+    const abortFromCaller = () => controller.abort();
+    signal?.addEventListener("abort", abortFromCaller, { once: true });
+    const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) {
+        throw new ProviderResponseError(
+          `Request failed (${response.status})`,
+          response.status,
+          parseRetryAfter(response.headers.get("Retry-After"))
+        );
+      }
+
+      // Keep the timeout active until the response body has been fully consumed.
+      return await response.json();
+    } catch (error) {
+      if (signal?.aborted) throw new DOMException("The request was cancelled", "AbortError");
+      if (controller.signal.aborted) {
+        error = new Error("The source took too long to respond");
+      }
+
+      const retryable = error instanceof ProviderResponseError
+        ? RETRYABLE_HTTP_STATUSES.has(error.status)
+        : error instanceof TypeError || (error instanceof Error && error.message === "The source took too long to respond");
+
+      if (!retryable || attempt >= maxRetries) throw error;
+
+      const retryAfter = error instanceof ProviderResponseError ? error.retryAfterMs : null;
+      const backoff = Math.min(4000, 300 * (2 ** attempt));
+      attempt += 1;
+      await waitForRetry(retryAfter ?? backoff, signal);
+    } finally {
+      globalThis.clearTimeout(timer);
+      signal?.removeEventListener("abort", abortFromCaller);
+    }
   }
 }
 
