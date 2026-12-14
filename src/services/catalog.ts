@@ -402,10 +402,16 @@ export function getFallback(source: Source, query: string): Product[] {
     coingecko: [{ id: 1, name: "Bitcoin", brand: "BTC", category: "Crypto Assets", price: 97000, rating: null, stock: null, reviews: null, marketCap: null, circulatingSupply: null, discount: null }, { id: 2, name: "Ethereum", brand: "ETH", category: "Crypto Assets", price: 3400, rating: null, stock: null, reviews: null, marketCap: null, circulatingSupply: null, discount: null }],
     makeup: [{ id: 1, name: "Matte Lipstick", brand: "Maybelline", category: "Lipstick", price: 8.99, rating: null, stock: null, reviews: null, discount: null }, { id: 2, name: "Fit Me Foundation", brand: "Maybelline", category: "Foundation", price: 7.99, rating: null, stock: null, reviews: null, discount: null }],
   };
-  const normalized = fallbacks[source].map((p) => ({ ...p, tags: [...new Set([p.category, p.brand, ...(p.tags ?? [])].filter(Boolean).map((tag) => String(tag).toLowerCase()))] }));
+  const withTags = fallbacks[source].map((p) => ({
+    ...p,
+    tags: [...new Set([p.category, p.brand, ...(p.tags ?? [])]
+      .filter(Boolean)
+      .map((tag) => String(tag).toLowerCase()))],
+  }));
   const needle = query.trim().toLowerCase();
-  if (!needle) return normalized;
-  const matched = normalized.filter((p) => `${p.name} ${p.brand} ${p.category}`.toLowerCase().includes(needle));
-  const selected = matched.length ? matched : normalized;
+  const matched = needle
+    ? withTags.filter((p) => `${p.name} ${p.brand} ${p.category}`.toLowerCase().includes(needle))
+    : withTags;
+  const selected = matched.length ? matched : withTags;
   return normalizeCatalog(source, selected);
 }
