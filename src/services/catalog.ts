@@ -154,12 +154,13 @@ class CatalogCache {
 export const catalogCache = new CatalogCache();
 
 class ProviderResponseError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly retryAfterMs: number | null
-  ) {
+  readonly status: number;
+  readonly retryAfterMs: number | null;
+
+  constructor(message: string, status: number, retryAfterMs: number | null) {
     super(message);
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
     this.name = "ProviderResponseError";
   }
 }
