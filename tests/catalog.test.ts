@@ -34,6 +34,24 @@ test("offline fallback data passes through the same normalization pipeline", () 
   ]);
 });
 
+test("incomplete optional provider metadata does not discard otherwise valid products", () => {
+  const [item] = normalizeCatalog("makeup", [record({
+    image: null,
+    sourceUrl: 42,
+    rating: 12,
+    discount: 140,
+    publicationYear: 2024.5,
+  }) as never]);
+
+  assert.ok(item);
+  assert.equal(item.image, undefined);
+  assert.equal(item.sourceUrl, null);
+  assert.equal(item.rating, null);
+  assert.equal(item.discount, null);
+  assert.equal(item.publicationYear, null);
+  assert.equal(item.completeness, 75);
+});
+
 test("retail prices retain their source currency", () => {
   const usd = normalizeCatalog("dummy", [record({ price: 12.5 }) as never])[0];
   const brl = normalizeCatalog("mercadolibre", [record({ price: 99.9 }) as never])[0];
