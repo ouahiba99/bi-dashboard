@@ -37,7 +37,10 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Separate React and ECharts vendor chunks in production builds.
 - Deferred product-image loading with asynchronous image decoding.
 - Request deduplication with consumer-aware cancellation when searches or filters change.
-- Eight-second API timeout covering both response headers and body parsing.
+- Eight-second per-attempt API timeout covering both response headers and body parsing.
+- Bounded exponential-backoff retries for transient network failures, timeouts, rate limits, and temporary server errors.
+- Provider `Retry-After` support for HTTP 429 and other retryable responses.
+- Immediate failure for permanent client errors and malformed JSON, avoiding pointless retry loops.
 - Response latency and cache-status indicators.
 - Explicit live, cached, and offline-sample provenance with the last successful fetch or sample-load time.\n- Explicit live, cached, and offline-sample provenance with the last successful fetch or sample-load time.
 - Refresh and retry controls.
