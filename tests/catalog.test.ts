@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchCatalog, getFallback, mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
+import { catalogCache, catalogCacheKey, fetchCatalog, getFallback, mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
 import { isValidMeasurement } from "../src/domain/catalog.ts";
 
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -14,6 +14,17 @@ const record = (overrides: Record<string, unknown> = {}) => ({
   reviews: null,
   discount: null,
   ...overrides,
+});
+
+test("catalog cache preserves the original provider fetch timestamp", () => {
+  const key = catalogCacheKey("dummy", "provenance-check", "All categories", 1);
+  const fetchedAt = 1_797_000_000_000;
+
+  catalogCache.set(key, [], 60_000, fetchedAt);
+
+  assert.deepEqual(catalogCache.get(key), []);
+  assert.equal(catalogCache.getFetchedAt(key), fetchedAt);
+  catalogCache.delete(key);
 });
 
 test("offline fallback data passes through the same normalization pipeline", () => {
