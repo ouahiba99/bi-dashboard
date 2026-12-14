@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { catalogCache, catalogCacheKey, fetchCatalog, getFallback, mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
+import { fetchJsonWithTimeout, catalogCache, catalogCacheKey, fetchCatalog, getFallback, mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
 import { isValidMeasurement } from "../src/domain/catalog.ts";
 
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -14,6 +14,80 @@ const record = (overrides: Record<string, unknown> = {}) => ({
   reviews: null,
   discount: null,
   ...overrides,
+});
+
+test("provider requests retry rate limits and respect Retry-After", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+
+  globalThis.fetch = (async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(JSON.stringify({ message: "slow down" }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", "Retry-After": "0" },
+      });
+    }
+    return new Response(JSON.stringify({ products: [] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }) as typeof fetch;
+
+  try {
+    const result = await fetchJsonWithTimeout("https://provider.example.test/items");
+    assert.deepEqual(result, { products: [] });
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("provider requests do not retry permanent client errors", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("not found", { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    await assert.rejects(
+      fetchJsonWithTimeout("https://provider.example.test/missing"),
+      /Request failed \(404\)/
+    );
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("provider retry delays can be cancelled by the caller", async () => {
+  const originalFetch = globalThis.fetch;
+  const controller = new AbortController();
+  let calls = 0;
+
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("temporarily unavailable", {
+      status: 503,
+      headers: { "Retry-After": "10" },
+    });
+  }) as typeof fetch;
+
+  try {
+    const request = fetchJsonWithTimeout(
+      "https://provider.example.test/items",
+      controller.signal
+    );
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
+    controller.abort();
+    await assert.rejects(request, { name: "AbortError" });
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("catalog cache preserves the original provider fetch timestamp", () => {
