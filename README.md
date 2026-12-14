@@ -38,7 +38,8 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Deferred product-image loading with asynchronous image decoding.
 - Request deduplication with consumer-aware cancellation when searches or filters change.
 - Eight-second API timeout covering both response headers and body parsing.
-- Response latency and cache-status indicators.\n- Explicit live, cached, and offline-sample provenance with the last successful fetch or sample-load time.
+- Response latency and cache-status indicators.
+- Explicit live, cached, and offline-sample provenance with the last successful fetch or sample-load time.\n- Explicit live, cached, and offline-sample provenance with the last successful fetch or sample-load time.
 - Refresh and retry controls.
 - Offline fallback datasets when an API is unavailable.
 
