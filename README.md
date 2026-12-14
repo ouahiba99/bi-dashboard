@@ -42,6 +42,8 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Provider `Retry-After` support for HTTP 429 and other retryable responses.
 - Immediate failure for permanent client errors and malformed JSON, avoiding pointless retry loops.
 - Response latency and cache-status indicators.
+- Provider health overview for all eight APIs, including Healthy / Degraded / Unavailable status, last response time, success rate, last successful request, and recent error details.
+- In-session provider metrics with automatic recovery after a successful request; cancelled requests are excluded.
 - Explicit live, cached, and offline-sample provenance with the last successful fetch or sample-load time.
 - Refresh and retry controls.
 - Offline fallback datasets when an API is unavailable.
