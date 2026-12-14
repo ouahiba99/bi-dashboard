@@ -1295,7 +1295,7 @@ export default function App() {
                                     decoding="async"
                                     onError={(event) => {
                                       const image = event.currentTarget;
-                                      if (image.dataset.originalFallback !== "true" && p.image) {
+                                      if (image.src.includes("images.weserv.nl") && image.dataset.originalFallback !== "true" && p.image) {
                                         image.dataset.originalFallback = "true";
                                         image.src = p.image;
                                       } else {
