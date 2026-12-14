@@ -217,3 +217,24 @@ th,
 
 /* Data provenance timestamp beside the live/cache/fallback state. */
 .live .provenance-time { margin-left: 4px; color: #667085; font-size: 11px; font-weight: 500; }
+
+
+/* Provider health overview */
+.provider-health { margin: 18px 0 20px; border: 1px solid #e7ebf1; border-radius: 12px; padding: 16px; background: #fff; }
+.provider-health-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.provider-health-heading p { margin: 0 0 3px; color: #667085; font-size: 11px; }
+.provider-health-heading h2 { margin: 0; color: #202939; font-size: 16px; }
+.provider-health-heading > span { color: #667085; font-size: 11px; }
+.provider-health-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.provider-health-card { min-width: 0; border: 1px solid #edf0f4; border-radius: 9px; padding: 11px; background: #fcfcfd; }
+.provider-health-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.provider-health-card-top > strong { overflow: hidden; color: #344054; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.health-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; color: #667085; font-size: 10px; }
+.health-status i { width: 7px; height: 7px; border-radius: 50%; background: #98a2b3; }
+.health-status.healthy i { background: #12b76a; }.health-status.degraded i { background: #f79009; }.health-status.unavailable i { background: #f04438; }
+.provider-health-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.provider-health-stats span { display: flex; min-width: 0; flex-direction: column; gap: 3px; color: #667085; font-size: 10px; }
+.provider-health-stats b { overflow: hidden; color: #344054; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.provider-health-error { overflow: hidden; margin: 9px 0 0; color: #b42318; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .provider-health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .provider-health { padding: 12px; }.provider-health-grid { grid-template-columns: 1fr; }.provider-health-heading { align-items: flex-start; flex-direction: column; } }
