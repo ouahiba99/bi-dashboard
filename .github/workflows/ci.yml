@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
       - name: Run catalog tests
         run: npm test
       - name: Build production bundle
