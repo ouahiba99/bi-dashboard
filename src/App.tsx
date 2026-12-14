@@ -204,7 +204,7 @@ export default function App() {
   const [retryKey, setRetryKey] = useState(0);
   const [latency, setLatency] = useState<number | null>(null);
   const [cacheHit, setCacheHit] = useState(false);
-  const [isFallback, setIsFallback] = useState(false);
+  const [isFallback, setIsFallback] = useState(false);\n  const [dataUpdatedAt, setDataUpdatedAt] = useState<number | null>(null);
   const [tablePage, setTablePage] = useState(1);
   const [tablePageSize, setTablePageSize] = useState(8);
 
