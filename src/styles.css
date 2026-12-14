@@ -213,3 +213,7 @@ th,
 .kpis strong em {
   color: #596579;
 }
+
+
+/* Data provenance timestamp beside the live/cache/fallback state. */
+.live .provenance-time { margin-left: 4px; color: #667085; font-size: 11px; font-weight: 500; }

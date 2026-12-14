@@ -134,15 +134,20 @@ export function humanize(value: string) {
 }
 
 class CatalogCache {
-  private entries = new Map<string, { value: Product[]; expiresAt: number }>();
+  private entries = new Map<string, { value: Product[]; expiresAt: number; fetchedAt: number }>();
   get(key: string): Product[] | undefined {
     const entry = this.entries.get(key);
     if (!entry) return undefined;
     if (entry.expiresAt < Date.now()) { this.entries.delete(key); return undefined; }
     return entry.value;
   }
-  set(key: string, value: Product[], ttlMs = 5 * 60 * 1000) {
-    this.entries.set(key, { value, expiresAt: Date.now() + ttlMs });
+  set(key: string, value: Product[], ttlMs = 5 * 60 * 1000, fetchedAt = Date.now()) {
+    this.entries.set(key, { value, expiresAt: Date.now() + ttlMs, fetchedAt });
+  }
+  getFetchedAt(key: string): number | undefined {
+    const entry = this.entries.get(key);
+    if (!entry || entry.expiresAt < Date.now()) return undefined;
+    return entry.fetchedAt;
   }
   delete(key: string) { this.entries.delete(key); }
 }
