@@ -86,7 +86,7 @@ Provider-specific identifiers, categories, and attributes are normalized to prov
 
 ### Requirements
 
-- Node.js 18 or newer
+- Node.js 22.6 or newer (the test runner uses Node's built-in TypeScript stripping)
 - npm
 
 ### Installation
