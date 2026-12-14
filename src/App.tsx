@@ -223,6 +223,7 @@ export default function App() {
 
     if (cached) {
       setProducts(cached);
+      setDataUpdatedAt(catalogCache.getFetchedAt(cacheKey) ?? Date.now());
       setLatency(Math.round(performance.now() - started));
       setCacheHit(true);
       setLoading(false);
@@ -234,13 +235,16 @@ export default function App() {
 
     fetchCatalog(source, submitted, { ...options, signal: controller.signal }).then((items) => {
       if (!active) return;
-      catalogCache.set(cacheKey, items);
+      const fetchedAt = Date.now();
+      catalogCache.set(cacheKey, items, undefined, fetchedAt);
+      setDataUpdatedAt(fetchedAt);
       setProducts(items);
       setLatency(Math.round(performance.now() - started));
       if (!items.length) setError(`No products found for “${submitted}”. Try another search or category.`);
     }).catch((caught: unknown) => {
       if (!active) return;
       setProducts(getFallback(source, submitted));
+      setDataUpdatedAt(Date.now());
       setIsFallback(true);
       setLatency(Math.round(performance.now() - started));
       setError(`${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing offline sample data.`);
@@ -826,6 +830,11 @@ export default function App() {
               : cacheHit
                 ? "Cached data"
                 : "Live data"}
+          {dataUpdatedAt !== null && !loading && (
+            <small className="provenance-time" title={isFallback ? "Time the offline sample was loaded" : "Time the provider data was fetched"}>
+              {isFallback ? "Sample loaded" : "Updated"} {new Date(dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            </small>
+          )}
         </div>
       </header>
 
