@@ -1,35 +1,193 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { EChartsOption } from "echarts";
-const EChart = lazy(() => import("./components/EChart").then(({ EChart }) => ({ default: EChart })));
-import { catalogCache, catalogCacheKey, clearCatalogRequest, fetchCatalog, getFallback, humanize, sourceMetadata, sourceTaxonomy, sources } from "./services/catalog";
+import type React from "react";
+import {
+  catalogCache,
+  catalogCacheKey,
+  clearCatalogRequest,
+  fetchCatalog,
+  getFallback,
+  humanize,
+  sourceMetadata,
+  sourceTaxonomy,
+  sources,
+} from "./services/catalog";
 import type { FetchOptions, Product, Source } from "./services/catalog";
 
-const money = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+const EChart = lazy(() =>
+  import("./components/EChart").then(({ EChart }) => ({
+    default: EChart,
+  }))
+);
+
+function optimizedThumbnailUrl(image: Product["image"]): Product["image"] {
+  if (!image || !image.startsWith("https://cdn.dummyjson.com/")) {
+    return image;
+  }
+
+  return `https://images.weserv.nl/?url=${encodeURIComponent(image)}&w=76&h=76&fit=contain&output=webp&q=75`;
+}
+
+const money = (n: number) =>
+  n.toLocaleString(undefined, {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 2,
+  });
 
 function Icon({ name }: { name: string }) {
   const paths: Record<string, React.ReactNode> = {
-    grid: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
-    trend: <><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></>,
-    star: <path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3z"/>,
-    box: <><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></>,
-    search: <><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></>,
+    grid: (
+      <>
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+      </>
+    ),
+    trend: (
+      <>
+        <path d="M3 17l6-6 4 4 8-8" />
+        <path d="M15 7h6v6" />
+      </>
+    ),
+    star: (
+      <path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3z" />
+    ),
+    box: (
+      <>
+        <path d="M21 8l-9-5-9 5 9 5 9-5z" />
+        <path d="M3 8v8l9 5 9-5V8" />
+        <path d="M12 13v8" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-4-4" />
+      </>
+    ),
   };
-  return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
+
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
 }
 
-const defaultQuery: Record<Source,string> = { dummy:"phone", fake:"", mercadolibre:"phone", platzi:"", openlibrary:"history", openfood:"chocolate", coingecko:"", makeup:"" };
-const primaryMeasure = (product: Product) => product.measurements?.[0] ?? null;
+const defaultQuery: Record<Source, string> = {
+  dummy: "phone",
+  fake: "",
+  mercadolibre: "phone",
+  platzi: "",
+  openlibrary: "history",
+  openfood: "chocolate",
+  coingecko: "",
+  makeup: "",
+};
+
+const primaryMeasure = (product: Product) =>
+  product.measurements?.[0] ?? null;
+
 const formatMeasure = (product: Product) => {
   const measurement = primaryMeasure(product);
+
   if (!measurement) return "—";
-  if (measurement.kind === "price" || measurement.kind === "crypto_price" || measurement.kind === "market_cap" || measurement.kind === "market_volume") {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency: measurement.currency, maximumFractionDigits: 2 }).format(measurement.value);
+
+  if (
+    measurement.kind === "price" ||
+    measurement.kind === "crypto_price" ||
+    measurement.kind === "market_cap" ||
+    measurement.kind === "market_volume"
+  ) {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: measurement.currency,
+      maximumFractionDigits: 2,
+    }).format(measurement.value);
   }
-  if (measurement.kind === "package_quantity") return `${measurement.value.toLocaleString()} ${measurement.unit ?? "unit unavailable"}`;
-  if (measurement.kind === "circulating_supply") return `${measurement.value.toLocaleString()} ${measurement.unit}`;
+
+  if (measurement.kind === "package_quantity") {
+    return `${measurement.value.toLocaleString()} ${measurement.unit ?? "unit unavailable"}`;
+  }
+
+  if (measurement.kind === "circulating_supply") {
+    return `${measurement.value.toLocaleString()} ${measurement.unit}`;
+  }
+
   return measurement.value.toLocaleString();
 };
-const csvCell = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replaceAll('"','""')}"`; };
+
+const csvCell = (v: unknown) => {
+  const s = String(v ?? "");
+  return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replaceAll('"', '""')}"`;
+};
+
+/**
+ * Loads the chart only when its placeholder approaches the viewport.
+ * The ECharts library remains lazy-loaded through React.lazy().
+ */
+function DeferredChart({
+  option,
+  label,
+}: {
+  option: EChartsOption;
+  label: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const element = containerRef.current;
+
+    if (!element || visible) return;
+
+    if (!("IntersectionObserver" in window)) {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "250px" }
+    );
+
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [visible]);
+
+  if (!visible) {
+    return (
+      <div
+        ref={containerRef}
+        className="chart chart-loading"
+        role="status"
+      >
+        Visualization loads when visible…
+      </div>
+    );
+  }
+
+  return (
+    <Suspense
+      fallback={
+        <div className="chart chart-loading" role="status">
+          Loading visualization…
+        </div>
+      }
+    >
+      <EChart option={option} label={label} />
+    </Suspense>
+  );
+}
 
 export default function App() {
   const [source, setSource] = useState<Source>("dummy");
@@ -52,179 +210,528 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+
     setLoading(true);
     setError("");
     setCacheHit(false);
     setIsFallback(false);
+
     const started = performance.now();
     const options: FetchOptions = { category, limit };
     const cacheKey = catalogCacheKey(source, submitted, category, limit);
     const cached = catalogCache.get(cacheKey);
+
     if (cached) {
       setProducts(cached);
       setLatency(Math.round(performance.now() - started));
       setCacheHit(true);
       setLoading(false);
-      return () => { active = false; };
+
+      return () => {
+        active = false;
+      };
     }
 
-    fetchCatalog(source, submitted, options).then((items) => {
-      if (!active) return;
-      catalogCache.set(cacheKey, items);
-      setProducts(items);
-      setLatency(Math.round(performance.now() - started));
-      if (!items.length) setError(`No products found for “${submitted}”. Try another search or category.`);
-    }).catch((caught: unknown) => {
-      if (!active) return;
-      setProducts(getFallback(source, submitted));
-      setIsFallback(true);
-      setLatency(Math.round(performance.now() - started));
-      setError(`${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing offline sample data.`);
-    }).finally(() => active && setLoading(false));
+    fetchCatalog(source, submitted, options)
+      .then((items) => {
+        if (!active) return;
 
-    return () => { active = false; };
+        catalogCache.set(cacheKey, items);
+        setProducts(items);
+        setLatency(Math.round(performance.now() - started));
+
+        if (!items.length) {
+          setError(
+            `No products found for “${submitted}”. Try another search or category.`
+          );
+        }
+      })
+      .catch((caught: unknown) => {
+        if (!active) return;
+
+        setProducts(getFallback(source, submitted));
+        setIsFallback(true);
+        setLatency(Math.round(performance.now() - started));
+
+        setError(
+          `${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing offline sample data.`
+        );
+      })
+      .finally(() => active && setLoading(false));
+
+    return () => {
+      active = false;
+    };
   }, [source, submitted, category, limit, retryKey]);
-  useEffect(() => setTablePage(1), [source, submitted, category, tag, minRating, sort, tablePageSize, limit]);
+
+  useEffect(() => {
+    setTablePage(1);
+  }, [source, submitted, category, tag, minRating, sort, tablePageSize, limit]);
 
   const categoryOptions = useMemo(() => {
-    const values = [...new Set([...sourceTaxonomy[source].categories, ...products.map((p) => p.category).filter(Boolean)])];
-    return ["All categories", ...values.sort((a, b) => a.localeCompare(b))];
+    const values = [
+      ...new Set([
+        ...sourceTaxonomy[source].categories,
+        ...products.map((p) => p.category).filter(Boolean),
+      ]),
+    ];
+
+    return [
+      "All categories",
+      ...values.sort((a, b) => a.localeCompare(b)),
+    ];
   }, [products, source]);
 
   const tagOptions = useMemo(() => {
-    const values = [...new Set([...sourceTaxonomy[source].tags, ...products.flatMap((p) => p.tags ?? [])])];
-    return ["All tags", ...values.filter(Boolean).sort((a, b) => a.localeCompare(b)).slice(0, 40)];
+    const values = [
+      ...new Set([
+        ...sourceTaxonomy[source].tags,
+        ...products.flatMap((p) => p.tags ?? []),
+      ]),
+    ];
+
+    return [
+      "All tags",
+      ...values.filter(Boolean).sort((a, b) => a.localeCompare(b)).slice(0, 40),
+    ];
   }, [products, source]);
 
   const visibleProducts = useMemo(() => {
     const filtered = products.filter((p) => {
       const gradeRank = { e: 1, d: 2, c: 3, b: 4, a: 5 } as const;
-      const score = source === "openfood" ? (p.nutritionGrade ? gradeRank[p.nutritionGrade] : null) : p.rating;
-      return (category === "All categories" || p.category === category) &&
+
+      const score =
+        source === "openfood"
+          ? p.nutritionGrade
+            ? gradeRank[p.nutritionGrade]
+            : null
+          : p.rating;
+
+      return (
+        (category === "All categories" || p.category === category) &&
         (tag === "All tags" || (p.tags ?? []).includes(tag)) &&
-        (minRating === 0 || (score ?? Number.NEGATIVE_INFINITY) >= minRating);
+        (minRating === 0 ||
+          (score ?? Number.NEGATIVE_INFINITY) >= minRating)
+      );
     });
-    if (sort === "price-low") return [...filtered].sort((a, b) => (primaryMeasure(a)?.value ?? Number.POSITIVE_INFINITY) - (primaryMeasure(b)?.value ?? Number.POSITIVE_INFINITY));
-    if (sort === "price-high") return [...filtered].sort((a, b) => (primaryMeasure(b)?.value ?? Number.NEGATIVE_INFINITY) - (primaryMeasure(a)?.value ?? Number.NEGATIVE_INFINITY));
+
+    if (sort === "price-low") {
+      return [...filtered].sort(
+        (a, b) =>
+          (primaryMeasure(a)?.value ?? Number.POSITIVE_INFINITY) -
+          (primaryMeasure(b)?.value ?? Number.POSITIVE_INFINITY)
+      );
+    }
+
+    if (sort === "price-high") {
+      return [...filtered].sort(
+        (a, b) =>
+          (primaryMeasure(b)?.value ?? Number.NEGATIVE_INFINITY) -
+          (primaryMeasure(a)?.value ?? Number.NEGATIVE_INFINITY)
+      );
+    }
+
     if (sort === "rating") {
       const gradeRank = { e: 1, d: 2, c: 3, b: 4, a: 5 } as const;
-      return [...filtered].sort((a, b) => (source === "openfood" ? (b.nutritionGrade ? gradeRank[b.nutritionGrade] : -1) : b.rating ?? -1) - (source === "openfood" ? (a.nutritionGrade ? gradeRank[a.nutritionGrade] : -1) : a.rating ?? -1));
-    }
-    if (sort === "reviews") return [...filtered].sort((a, b) => (b.reviews ?? b.ratingCount ?? b.salesCount ?? b.scanCount ?? -1) - (a.reviews ?? a.ratingCount ?? a.salesCount ?? a.scanCount ?? -1));
-    if (sort === "quality") return [...filtered].sort((a, b) => (b.qualityScore ?? 0) - (a.qualityScore ?? 0));
 
-    const terms = submitted.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 1);
+      return [...filtered].sort(
+        (a, b) =>
+          (source === "openfood"
+            ? b.nutritionGrade
+              ? gradeRank[b.nutritionGrade]
+              : -1
+            : b.rating ?? -1) -
+          (source === "openfood"
+            ? a.nutritionGrade
+              ? gradeRank[a.nutritionGrade]
+              : -1
+            : a.rating ?? -1)
+      );
+    }
+
+    if (sort === "reviews") {
+      return [...filtered].sort(
+        (a, b) =>
+          (b.reviews ?? b.ratingCount ?? b.salesCount ?? b.scanCount ?? -1) -
+          (a.reviews ?? a.ratingCount ?? a.salesCount ?? a.scanCount ?? -1)
+      );
+    }
+
+    if (sort === "quality") {
+      return [...filtered].sort(
+        (a, b) => (b.qualityScore ?? 0) - (a.qualityScore ?? 0)
+      );
+    }
+
+    const terms = submitted
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((term) => term.length > 1);
+
     const relevance = (p: Product) => {
       const name = p.name.toLowerCase();
-      const haystack = `${name} ${p.brand} ${p.category} ${(p.tags ?? []).join(" ")}`.toLowerCase();
+      const haystack =
+        `${name} ${p.brand} ${p.category} ${(p.tags ?? []).join(" ")}`.toLowerCase();
+
       let score = (p.qualityScore ?? 0) * 0.02;
+
       if (terms.length === 0) return score;
+
       for (const term of terms) {
         if (name === term) score += 40;
         else if (name.startsWith(term)) score += 28;
         else if (name.includes(term)) score += 18;
         else if (haystack.includes(term)) score += 6;
       }
+
       return score;
     };
-    return [...filtered].sort((a, b) => relevance(b) - relevance(a) || (b.qualityScore ?? 0) - (a.qualityScore ?? 0) || (b.reviews ?? -1) - (a.reviews ?? -1));
-  }, [products, category, tag, minRating, sort, source]);
+
+    return [...filtered].sort(
+      (a, b) =>
+        relevance(b) - relevance(a) ||
+        (b.qualityScore ?? 0) - (a.qualityScore ?? 0) ||
+        (b.reviews ?? -1) - (a.reviews ?? -1)
+    );
+  }, [products, category, tag, minRating, sort, source, submitted]);
 
   const metrics = useMemo(() => {
     const count = visibleProducts.length;
-    const average = (values: Array<number | null | undefined>): number | null => {
-      const present = values.filter((value): value is number => value !== null && value !== undefined && Number.isFinite(value));
-      return present.length ? present.reduce((sum, value) => sum + value, 0) / present.length : null;
+
+    const average = (
+      values: Array<number | null | undefined>
+    ): number | null => {
+      const present = values.filter(
+        (value): value is number =>
+          value !== null &&
+          value !== undefined &&
+          Number.isFinite(value)
+      );
+
+      return present.length
+        ? present.reduce((sum, value) => sum + value, 0) / present.length
+        : null;
     };
+
     const rating = average(visibleProducts.map((p) => p.rating));
-    const gradeACount = visibleProducts.filter((p) => p.nutritionGrade === "a").length;
-    const primaryMeasurements = visibleProducts.map(primaryMeasure).filter((measurement) => measurement !== null);
-    const hasUnspecifiedUnit = primaryMeasurements.some((measurement) => "unit" in measurement && !measurement.unit);
-    const measureUnits = new Set(primaryMeasurements.map((measurement) => {
-      if ("currency" in measurement) return measurement.currency;
-      if ("unit" in measurement) return measurement.unit;
-      return measurement.kind;
-    }));
-    const measureValues = !hasUnspecifiedUnit && measureUnits.size <= 1
-      ? visibleProducts.map((p) => primaryMeasure(p)?.value ?? null)
-      : [];
+
+    const gradeACount = visibleProducts.filter(
+      (p) => p.nutritionGrade === "a"
+    ).length;
+
+    const primaryMeasurements = visibleProducts
+      .map(primaryMeasure)
+      .filter((measurement) => measurement !== null);
+
+    const hasUnspecifiedUnit = primaryMeasurements.some(
+      (measurement) => "unit" in measurement && !measurement.unit
+    );
+
+    const measureUnits = new Set(
+      primaryMeasurements.map((measurement) => {
+        if ("currency" in measurement) return measurement.currency;
+        if ("unit" in measurement) return measurement.unit;
+        return measurement.kind;
+      })
+    );
+
+    const measureValues =
+      !hasUnspecifiedUnit && measureUnits.size <= 1
+        ? visibleProducts.map((p) => primaryMeasure(p)?.value ?? null)
+        : [];
+
     const price = average(measureValues);
-    const reviews = visibleProducts.reduce((sum, p) => sum + (p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount ?? 0), 0);
+
+    const reviews = visibleProducts.reduce(
+      (sum, p) =>
+        sum + (p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount ?? 0),
+      0
+    );
+
     const marketCap = average(visibleProducts.map((p) => p.marketCap));
-    const stock = visibleProducts.reduce((sum, p) => sum + (p.stock ?? 0), 0);
-    const sortedValues = measureValues.filter((value): value is number => value !== null && Number.isFinite(value)).sort((a, b) => a - b);
+
+    const stock = visibleProducts.reduce(
+      (sum, p) => sum + (p.stock ?? 0),
+      0
+    );
+
+    const sortedValues = measureValues
+      .filter(
+        (value): value is number =>
+          value !== null && Number.isFinite(value)
+      )
+      .sort((a, b) => a - b);
+
     const middle = Math.floor(sortedValues.length / 2);
+
     const medianPrice = sortedValues.length
-      ? (sortedValues.length % 2 ? sortedValues[middle] : (sortedValues[middle - 1] + sortedValues[middle]) / 2)
+      ? sortedValues.length % 2
+        ? sortedValues[middle]
+        : (sortedValues[middle - 1] + sortedValues[middle]) / 2
       : null;
-    const completeness = count ? visibleProducts.reduce((sum, p) => sum + (p.completeness ?? 0), 0) / count : 0;
-    const quality = count ? visibleProducts.reduce((sum, p) => sum + (p.qualityScore ?? 0), 0) / count : 0;
-    const categoryCount = new Set(visibleProducts.map((p) => p.category)).size;
-    return { count, rating, gradeACount, price, medianPrice, reviews, marketCap, stock, completeness, quality, categoryCount };
-  }, [visibleProducts, source]);
+
+    const completeness = count
+      ? visibleProducts.reduce(
+          (sum, p) => sum + (p.completeness ?? 0),
+          0
+        ) / count
+      : 0;
+
+    const quality = count
+      ? visibleProducts.reduce(
+          (sum, p) => sum + (p.qualityScore ?? 0),
+          0
+        ) / count
+      : 0;
+
+    const categoryCount = new Set(
+      visibleProducts.map((p) => p.category)
+    ).size;
+
+    return {
+      count,
+      rating,
+      gradeACount,
+      price,
+      medianPrice,
+      reviews,
+      marketCap,
+      stock,
+      completeness,
+      quality,
+      categoryCount,
+    };
+  }, [visibleProducts]);
 
   const categoryData = useMemo(() => {
     const map = new Map<string, number>();
+
     visibleProducts.forEach((p) => {
       const label = humanize(p.category);
       map.set(label, (map.get(label) ?? 0) + 1);
     });
-    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+    return [...map.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
   }, [visibleProducts]);
 
   const topProducts = useMemo(() => {
-    const measured = visibleProducts.filter((p) => primaryMeasure(p) !== null);
-    const firstMeasurement = measured.map(primaryMeasure).find((measurement) => measurement?.kind === "package_quantity");
-    const comparable = firstMeasurement?.kind === "package_quantity"
-      ? firstMeasurement.unit
-        ? measured.filter((p) => {
-            const measurement = primaryMeasure(p);
-            return measurement?.kind === "package_quantity" && measurement.unit === firstMeasurement.unit;
-          })
-        : []
-      : measured;
-    return [...comparable].sort((a, b) => (primaryMeasure(b)?.value ?? 0) - (primaryMeasure(a)?.value ?? 0)).slice(0, 8);
+    const measured = visibleProducts.filter(
+      (p) => primaryMeasure(p) !== null
+    );
+
+    const firstMeasurement = measured
+      .map(primaryMeasure)
+      .find((measurement) => measurement?.kind === "package_quantity");
+
+    const comparable =
+      firstMeasurement?.kind === "package_quantity"
+        ? firstMeasurement.unit
+          ? measured.filter((p) => {
+              const measurement = primaryMeasure(p);
+
+              return (
+                measurement?.kind === "package_quantity" &&
+                measurement.unit === firstMeasurement.unit
+              );
+            })
+          : []
+        : measured;
+
+    return [...comparable]
+      .sort(
+        (a, b) =>
+          (primaryMeasure(b)?.value ?? 0) -
+          (primaryMeasure(a)?.value ?? 0)
+      )
+      .slice(0, 8);
   }, [visibleProducts]);
 
   const barOption: EChartsOption = {
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-    grid: { left: 8, right: 16, top: 18, bottom: 35, containLabel: true },
-    xAxis: { type: "value", splitLine: { lineStyle: { color: "#edf0f4" } }, axisLabel: { color: "#8b95a5", formatter: (v: number) => sourceMetadata[source].currency === "USD" ? `${v}` : sourceMetadata[source].currency === "BRL" ? `R${v}` : `${v}` } },
-    yAxis: { type: "category", inverse: true, data: topProducts.map((p) => p.name.length > 26 ? `${p.name.slice(0, 26)}…` : p.name), axisLabel: { color: "#667085", width: 150, overflow: "truncate" } },
-    series: [{ type: "bar", data: topProducts.map((p) => primaryMeasure(p)?.value ?? 0), barWidth: 13, itemStyle: { borderRadius: [0, 5, 5, 0], color: "#2563eb" }, label: { show: true, position: "right", formatter: (p) => sourceMetadata[source].currency === "USD" ? money(Number(p.value)) : sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: "BRL", maximumFractionDigits: 2 }).format(Number(p.value)) : Number(p.value).toLocaleString(), color: "#667085", fontSize: 11 } }],
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+    },
+    grid: {
+      left: 8,
+      right: 16,
+      top: 18,
+      bottom: 35,
+      containLabel: true,
+    },
+    xAxis: {
+      type: "value",
+      splitLine: { lineStyle: { color: "#edf0f4" } },
+      axisLabel: {
+        color: "#8b95a5",
+        formatter: (v: number) =>
+          sourceMetadata[source].currency === "USD"
+            ? `${v}`
+            : sourceMetadata[source].currency === "BRL"
+              ? `R${v}`
+              : `${v}`,
+      },
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: topProducts.map((p) =>
+        p.name.length > 26 ? `${p.name.slice(0, 26)}…` : p.name
+      ),
+      axisLabel: {
+        color: "#667085",
+        width: 150,
+        overflow: "truncate",
+      },
+    },
+    series: [
+      {
+        type: "bar",
+        data: topProducts.map(
+          (p) => primaryMeasure(p)?.value ?? 0
+        ),
+        barWidth: 13,
+        itemStyle: {
+          borderRadius: [0, 5, 5, 0],
+          color: "#2563eb",
+        },
+        label: {
+          show: true,
+          position: "right",
+          formatter: (p) =>
+            sourceMetadata[source].currency === "USD"
+              ? money(Number(p.value))
+              : sourceMetadata[source].currency === "BRL"
+                ? new Intl.NumberFormat(undefined, {
+                    style: "currency",
+                    currency: "BRL",
+                    maximumFractionDigits: 2,
+                  }).format(Number(p.value))
+                : Number(p.value).toLocaleString(),
+          color: "#667085",
+          fontSize: 11,
+        },
+      },
+    ],
   };
 
   const pieOption: EChartsOption = {
-    tooltip: { trigger: "item", formatter: "{b}: {c} ({d}%)" },
-    legend: { bottom: 0, left: "center", icon: "circle", itemWidth: 8, itemHeight: 8, textStyle: { color: "#667085", fontSize: 11 } },
-    series: [{ name: "Categories", type: "pie", radius: ["48%", "72%"], center: ["50%", "43%"], avoidLabelOverlap: true, itemStyle: { borderRadius: 4, borderColor: "#fff", borderWidth: 3 }, label: { show: false }, data: categoryData.map(([name, value], i) => ({ name, value, itemStyle: { color: ["#2563eb", "#7c5cff", "#24a87a", "#f59e0b", "#ef6a7a", "#94a3b8"][i] } })) }],
+    tooltip: {
+      trigger: "item",
+      formatter: "{b}: {c} ({d}%)",
+    },
+    legend: {
+      bottom: 0,
+      left: "center",
+      icon: "circle",
+      itemWidth: 8,
+      itemHeight: 8,
+      textStyle: {
+        color: "#667085",
+        fontSize: 11,
+      },
+    },
+    series: [
+      {
+        name: "Categories",
+        type: "pie",
+        radius: ["48%", "72%"],
+        center: ["50%", "43%"],
+        avoidLabelOverlap: true,
+        itemStyle: {
+          borderRadius: 4,
+          borderColor: "#fff",
+          borderWidth: 3,
+        },
+        label: { show: false },
+        data: categoryData.map(([name, value], i) => ({
+          name,
+          value,
+          itemStyle: {
+            color: [
+              "#2563eb",
+              "#7c5cff",
+              "#24a87a",
+              "#f59e0b",
+              "#ef6a7a",
+              "#94a3b8",
+            ][i],
+          },
+        })),
+      },
+    ],
   };
 
   const ratingBuckets = useMemo(() => {
     if (source === "openfood") {
       const grades = ["a", "b", "c", "d", "e", "unknown"] as const;
+
       return grades.map((grade) => ({
         label: grade === "unknown" ? "Unknown" : grade.toUpperCase(),
-        count: visibleProducts.filter((product) => grade === "unknown" ? product.nutritionGrade == null : product.nutritionGrade === grade).length,
+        count: visibleProducts.filter((product) =>
+          grade === "unknown"
+            ? product.nutritionGrade == null
+            : product.nutritionGrade === grade
+        ).length,
       }));
     }
+
     const bucketCount = 5;
     const counts = Array.from({ length: bucketCount }, () => 0);
+
     visibleProducts.forEach((product) => {
       const score = product.rating;
+
       if (score === null || score === undefined || score <= 0) return;
-      const index = Math.min(bucketCount - 1, Math.floor((score / 5) * bucketCount));
+
+      const index = Math.min(
+        bucketCount - 1,
+        Math.floor((score / 5) * bucketCount)
+      );
+
       counts[index] += 1;
     });
-    return counts.map((count, index) => ({ label: `${index}–${index + 1}`, count }));
+
+    return counts.map((count, index) => ({
+      label: `${index}–${index + 1}`,
+      count,
+    }));
   }, [visibleProducts, source]);
 
   const ratingOption: EChartsOption = {
     tooltip: { trigger: "axis" },
-    grid: { left: 8, right: 12, top: 12, bottom: 25, containLabel: true },
-    xAxis: { type: "category", data: ratingBuckets.map((bucket) => bucket.label), axisLine: { lineStyle: { color: "#e4e7ec" } }, axisLabel: { color: "#98a2b3" } },
-    yAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: "#edf0f4" } }, axisLabel: { color: "#98a2b3" } },
-    series: [{ type: "bar", name: "Records", data: ratingBuckets.map((bucket) => bucket.count), barMaxWidth: 32, itemStyle: { color: "#7c5cff", borderRadius: [5, 5, 0, 0] } }],
+    grid: {
+      left: 8,
+      right: 12,
+      top: 12,
+      bottom: 25,
+      containLabel: true,
+    },
+    xAxis: {
+      type: "category",
+      data: ratingBuckets.map((bucket) => bucket.label),
+      axisLine: { lineStyle: { color: "#e4e7ec" } },
+      axisLabel: { color: "#98a2b3" },
+    },
+    yAxis: {
+      type: "value",
+      minInterval: 1,
+      splitLine: { lineStyle: { color: "#edf0f4" } },
+      axisLabel: { color: "#98a2b3" },
+    },
+    series: [
+      {
+        type: "bar",
+        name: "Records",
+        data: ratingBuckets.map((bucket) => bucket.count),
+        barMaxWidth: 32,
+        itemStyle: {
+          color: "#7c5cff",
+          borderRadius: [5, 5, 0, 0],
+        },
+      },
+    ],
   };
 
   function submit(e: React.FormEvent) {
@@ -240,42 +747,129 @@ export default function App() {
   }
 
   function exportVisibleRecords() {
-    const headers = ["id", "name", "brand", "category", "tags", "measurement_kind", "measurement_value", "measurement_unit_or_currency", "rating", "rating_count", "inventory_count", "sales_count", "nutrition_grade", "market_cap_usd", "market_volume_usd", "source_url", "source"];
+    const headers = [
+      "id",
+      "name",
+      "brand",
+      "category",
+      "tags",
+      "measurement_kind",
+      "measurement_value",
+      "measurement_unit_or_currency",
+      "rating",
+      "rating_count",
+      "inventory_count",
+      "sales_count",
+      "nutrition_grade",
+      "market_cap_usd",
+      "market_volume_usd",
+      "source_url",
+      "source",
+    ];
+
     const rows = visibleProducts.map((p) => {
       const measurement = primaryMeasure(p);
-      const unit = measurement && "currency" in measurement ? measurement.currency : measurement && "unit" in measurement ? measurement.unit : "";
-      return [p.id, p.name, p.brand, p.category, (p.tags ?? []).join(" | "), measurement?.kind ?? "", measurement?.value ?? null, unit, p.rating, p.ratingCount, p.stock, p.salesCount, p.nutritionGrade, p.marketCap, p.marketVolume, p.sourceUrl, p.source ?? source];
+
+      const unit =
+        measurement && "currency" in measurement
+          ? measurement.currency
+          : measurement && "unit" in measurement
+            ? measurement.unit
+            : "";
+
+      return [
+        p.id,
+        p.name,
+        p.brand,
+        p.category,
+        (p.tags ?? []).join(" | "),
+        measurement?.kind ?? "",
+        measurement?.value ?? null,
+        unit,
+        p.rating,
+        p.ratingCount,
+        p.stock,
+        p.salesCount,
+        p.nutritionGrade,
+        p.marketCap,
+        p.marketVolume,
+        p.sourceUrl,
+        p.source ?? source,
+      ];
     });
-    const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+
+    const csv = [headers, ...rows]
+      .map((row) => row.map(csvCell).join(","))
+      .join("\r\n");
+
+    const url = URL.createObjectURL(
+      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" })
+    );
+
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `${source}-${submitted.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-catalog.csv`;
+    anchor.download = `${source}-${submitted
+      .replace(/[^a-z0-9]+/gi, "-")
+      .toLowerCase()}-catalog.csv`;
+
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
+
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (
     <main className="dashboard">
       <header className="topbar">
-        <div className="brand"><div className="brand-mark">B</div><span>BI<span>dash</span></span></div>
-        <div className={`live ${isFallback ? "fallback" : ""}`}><i /> {loading ? "Loading data" : isFallback ? "Offline sample data" : cacheHit ? "Cached data" : "Live data"}</div>
+        <div className="brand">
+          <div className="brand-mark">B</div>
+          <span>
+            BI<span>dash</span>
+          </span>
+        </div>
+
+        <div className={`live ${isFallback ? "fallback" : ""}`}>
+          <i />
+          {loading
+            ? "Loading data"
+            : isFallback
+              ? "Offline sample data"
+              : cacheHit
+                ? "Cached data"
+                : "Live data"}
+        </div>
       </header>
 
       <section className="toolbar">
         <form className="search" onSubmit={submit}>
           <Icon name="search" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a product or category" aria-label="Search products" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search a product or category"
+            aria-label="Search products"
+          />
           <button type="submit">Search</button>
         </form>
+
         <div className="source-picker">
           <span>Data source</span>
           <div className="source-options">
             {(Object.keys(sources) as Source[]).map((key) => (
-              <button key={key} type="button" className={source === key ? "active" : ""} onClick={() => { setSource(key); setCategory("All categories"); setTag("All tags"); }} title={sources[key].hint}>
-                <b>{sources[key].short}</b><span>{sources[key].label}</span>
+              <button
+                key={key}
+                type="button"
+                className={source === key ? "active" : ""}
+                onClick={() => {
+                  setSource(key);
+                  setCategory("All categories");
+                  setTag("All tags");
+                }}
+                title={sources[key].hint}
+              >
+                <b>{sources[key].short}</b>
+                <span>{sources[key].label}</span>
               </button>
             ))}
           </div>
@@ -284,54 +878,538 @@ export default function App() {
 
       <div className="content">
         <div className="heading">
-          <div><p>Marketplace intelligence</p><h1>{submitted[0]?.toUpperCase() + submitted.slice(1)} performance</h1></div>
+          <div>
+            <p>Marketplace intelligence</p>
+            <h1>
+              {submitted[0]?.toUpperCase() + submitted.slice(1)} performance
+            </h1>
+          </div>
           <span className="source-badge">{sources[source].label}</span>
         </div>
 
         <section className="filterbar" aria-label="Catalog controls">
-          <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}><option value="All categories">All categories</option>{categoryOptions.filter((value) => value !== "All categories").map((value) => <option key={value} value={value}>{humanize(value)}</option>)}</select></label>
-          <label>Tag<select value={tag} onChange={(e) => setTag(e.target.value)}><option value="All tags">All tags</option>{tagOptions.filter((value) => value !== "All tags").map((value) => <option key={value} value={value}>{humanize(value)}</option>)}</select></label>
-          <label>Sort<select value={sort} onChange={(e) => setSort(e.target.value)}><option value="relevance">Relevance</option><option value="price-low">{sourceMetadata[source].measureLabel}: low to high</option><option value="price-high">{sourceMetadata[source].measureLabel}: high to low</option><option value="rating">{source === "openfood" ? "Highest Nutri-Score grade" : "Highest rating"}</option><option value="reviews">{source === "openfood" ? "Most scans" : source === "mercadolibre" ? "Most sold" : "Most reviews / ratings"}</option><option value="quality">Highest quality</option></select></label>
-          <label>{source === "openfood" ? "Minimum Nutri-Score grade" : "Minimum rating"}<select disabled={source === "mercadolibre" || source === "platzi" || source === "coingecko"} value={minRating} onChange={(e) => setMinRating(Number(e.target.value))}><option value={0}>Any grade</option><option value={3}>C or better</option><option value={4}>B or better</option><option value={5}>A only</option></select></label>
-          <label>Results<select value={limit} onChange={(e) => setLimit(Number(e.target.value))}><option value={10}>10</option><option value={30}>30</option><option value={50}>50</option><option value={100}>100</option></select></label>
-          <button type="button" className="reset" onClick={() => { setCategory("All categories"); setTag("All tags"); setSort("relevance"); setMinRating(0); setLimit(30); }}>Reset</button>
-          <button type="button" className="export" onClick={exportVisibleRecords} disabled={loading || visibleProducts.length === 0}>Export CSV</button>
-          <button type="button" className="refresh" onClick={refreshCatalogData} disabled={loading}>↻ Refresh</button>
+          <label>
+            Category
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <option value="All categories">All categories</option>
+              {categoryOptions
+                .filter((value) => value !== "All categories")
+                .map((value) => (
+                  <option key={value} value={value}>
+                    {humanize(value)}
+                  </option>
+                ))}
+            </select>
+          </label>
+
+          <label>
+            Tag
+            <select value={tag} onChange={(e) => setTag(e.target.value)}>
+              <option value="All tags">All tags</option>
+              {tagOptions
+                .filter((value) => value !== "All tags")
+                .map((value) => (
+                  <option key={value} value={value}>
+                    {humanize(value)}
+                  </option>
+                ))}
+            </select>
+          </label>
+
+          <label>
+            Sort
+            <select value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="relevance">Relevance</option>
+              <option value="price-low">
+                {sourceMetadata[source].measureLabel}: low to high
+              </option>
+              <option value="price-high">
+                {sourceMetadata[source].measureLabel}: high to low
+              </option>
+              <option value="rating">
+                {source === "openfood"
+                  ? "Highest Nutri-Score grade"
+                  : "Highest rating"}
+              </option>
+              <option value="reviews">
+                {source === "openfood"
+                  ? "Most scans"
+                  : source === "mercadolibre"
+                    ? "Most sold"
+                    : "Most reviews / ratings"}
+              </option>
+              <option value="quality">Highest quality</option>
+            </select>
+          </label>
+
+          <label>
+            {source === "openfood"
+              ? "Minimum Nutri-Score grade"
+              : "Minimum rating"}
+            <select
+              disabled={
+                source === "mercadolibre" ||
+                source === "platzi" ||
+                source === "coingecko"
+              }
+              value={minRating}
+              onChange={(e) => setMinRating(Number(e.target.value))}
+            >
+              <option value={0}>Any grade</option>
+              <option value={3}>C or better</option>
+              <option value={4}>B or better</option>
+              <option value={5}>A only</option>
+            </select>
+          </label>
+
+          <label>
+            Results
+            <select
+              value={limit}
+              onChange={(e) => setLimit(Number(e.target.value))}
+            >
+              <option value={10}>10</option>
+              <option value={30}>30</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            className="reset"
+            onClick={() => {
+              setCategory("All categories");
+              setTag("All tags");
+              setSort("relevance");
+              setMinRating(0);
+              setLimit(30);
+            }}
+          >
+            Reset
+          </button>
+
+          <button
+            type="button"
+            className="export"
+            onClick={exportVisibleRecords}
+            disabled={loading || visibleProducts.length === 0}
+          >
+            Export CSV
+          </button>
+
+          <button
+            type="button"
+            className="refresh"
+            onClick={refreshCatalogData}
+            disabled={loading}
+          >
+            ↻ Refresh
+          </button>
         </section>
 
         <div className="response-meta" aria-live="polite">
-          <span className={loading ? "pending" : cacheHit ? "cached" : "ready"}>{loading ? "Requesting live data…" : cacheHit ? "Cache hit" : "Live response"}</span>
+          <span
+            className={
+              loading ? "pending" : cacheHit ? "cached" : "ready"
+            }
+          >
+            {loading
+              ? "Requesting live data…"
+              : cacheHit
+                ? "Cache hit"
+                : "Live response"}
+          </span>
+
           {latency !== null && <span>{latency} ms</span>}
         </div>
 
-        {error && <div className="notice"><span>!</span>{error}<button type="button" onClick={refreshCatalogData}>Retry</button></div>}
+        {error && (
+          <div className="notice">
+            <span>!</span>
+            {error}
+            <button type="button" onClick={refreshCatalogData}>
+              Retry
+            </button>
+          </div>
+        )}
 
         <section className="analysis-strip" aria-label="Data quality summary">
-          <div><span>Data completeness</span><strong>{loading ? "—" : `${Math.round(metrics.completeness)}%`}</strong></div>
-          <div><span>Quality score</span><strong>{loading ? "—" : `${Math.round(metrics.quality)}%`}</strong></div>
-          <div><span>Median measure</span><strong>{loading ? "—" : metrics.medianPrice === null ? "—" : source === "openfood" ? metrics.medianPrice.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.medianPrice) : metrics.medianPrice.toLocaleString()}</strong></div>
-          <div><span>Categories</span><strong>{loading ? "—" : metrics.categoryCount}</strong></div>
+          <div>
+            <span>Data completeness</span>
+            <strong>
+              {loading ? "—" : `${Math.round(metrics.completeness)}%`}
+            </strong>
+          </div>
+          <div>
+            <span>Quality score</span>
+            <strong>
+              {loading ? "—" : `${Math.round(metrics.quality)}%`}
+            </strong>
+          </div>
+          <div>
+            <span>Median measure</span>
+            <strong>
+              {loading
+                ? "—"
+                : metrics.medianPrice === null
+                  ? "—"
+                  : source === "openfood"
+                    ? metrics.medianPrice.toLocaleString()
+                    : sourceMetadata[source].currency === "USD" ||
+                        sourceMetadata[source].currency === "BRL"
+                      ? new Intl.NumberFormat(undefined, {
+                          style: "currency",
+                          currency: sourceMetadata[source].currency,
+                          maximumFractionDigits: 2,
+                        }).format(metrics.medianPrice)
+                      : metrics.medianPrice.toLocaleString()}
+            </strong>
+          </div>
+          <div>
+            <span>Categories</span>
+            <strong>{loading ? "—" : metrics.categoryCount}</strong>
+          </div>
         </section>
 
         <section className="kpis">
-          <article><div className="kpi-icon blue"><Icon name="grid" /></div><div><p>Matching products</p><strong>{loading ? "—" : metrics.count}</strong><small>from selected source</small></div></article>
-          <article><div className="kpi-icon violet"><Icon name="trend" /></div><div><p>{sourceMetadata[source].measureLabel}</p><strong>{loading ? "—" : metrics.price === null ? "—" : source === "openfood" ? metrics.price.toLocaleString() : sourceMetadata[source].currency === "USD" || sourceMetadata[source].currency === "BRL" ? new Intl.NumberFormat(undefined, { style: "currency", currency: sourceMetadata[source].currency, maximumFractionDigits: 2 }).format(metrics.price) : metrics.price.toLocaleString()}</strong><small>{"average of the displayed measurement"}</small></div></article>
-          <article><div className="kpi-icon green"><Icon name="star" /></div><div><p>{source === "openfood" ? "Nutri-Score A products" : source === "coingecko" || source === "platzi" || source === "mercadolibre" ? "Rating unavailable" : "Average rating"}</p><strong>{loading ? "—" : source === "openfood" ? metrics.gradeACount : (metrics.rating?.toFixed(1) ?? "—")}{source !== "openfood" && source !== "coingecko" && source !== "platzi" && source !== "mercadolibre" && <em>/5</em>}</strong><small>{source === "openfood" ? "Products with source-reported grade A" : source === "coingecko" || source === "platzi" || source === "mercadolibre" ? "Not provided by this source" : "Source-provided customer rating"}</small></div></article>
-          <article><div className="kpi-icon orange"><Icon name="box" /></div><div><p>{source === "openfood" ? "Scan activity" : source === "coingecko" ? "Average market capitalization (USD)" : source === "mercadolibre" ? "Sales count" : "Review volume"}</p><strong>{loading ? "—" : source === "coingecko" ? (metrics.marketCap === null ? "—" : money(metrics.marketCap)) : metrics.reviews.toLocaleString()}</strong><small>total signals</small></div></article>
+          <article>
+            <div className="kpi-icon blue">
+              <Icon name="grid" />
+            </div>
+            <div>
+              <p>Matching products</p>
+              <strong>{loading ? "—" : metrics.count}</strong>
+              <small>from selected source</small>
+            </div>
+          </article>
+
+          <article>
+            <div className="kpi-icon violet">
+              <Icon name="trend" />
+            </div>
+            <div>
+              <p>{sourceMetadata[source].measureLabel}</p>
+              <strong>
+                {loading
+                  ? "—"
+                  : metrics.price === null
+                    ? "—"
+                    : source === "openfood"
+                      ? metrics.price.toLocaleString()
+                      : sourceMetadata[source].currency === "USD" ||
+                          sourceMetadata[source].currency === "BRL"
+                        ? new Intl.NumberFormat(undefined, {
+                            style: "currency",
+                            currency: sourceMetadata[source].currency,
+                            maximumFractionDigits: 2,
+                          }).format(metrics.price)
+                        : metrics.price.toLocaleString()}
+              </strong>
+              <small>average of the displayed measurement</small>
+            </div>
+          </article>
+
+          <article>
+            <div className="kpi-icon green">
+              <Icon name="star" />
+            </div>
+            <div>
+              <p>
+                {source === "openfood"
+                  ? "Nutri-Score A products"
+                  : source === "coingecko" ||
+                      source === "platzi" ||
+                      source === "mercadolibre"
+                    ? "Rating unavailable"
+                    : "Average rating"}
+              </p>
+              <strong>
+                {loading
+                  ? "—"
+                  : source === "openfood"
+                    ? metrics.gradeACount
+                    : metrics.rating?.toFixed(1) ?? "—"}
+                {source !== "openfood" &&
+                  source !== "coingecko" &&
+                  source !== "platzi" &&
+                  source !== "mercadolibre" && <em>/5</em>}
+              </strong>
+              <small>
+                {source === "openfood"
+                  ? "Products with source-reported grade A"
+                  : source === "coingecko" ||
+                      source === "platzi" ||
+                      source === "mercadolibre"
+                    ? "Not provided by this source"
+                    : "Source-provided customer rating"}
+              </small>
+            </div>
+          </article>
+
+          <article>
+            <div className="kpi-icon orange">
+              <Icon name="box" />
+            </div>
+            <div>
+              <p>
+                {source === "openfood"
+                  ? "Scan activity"
+                  : source === "coingecko"
+                    ? "Average market capitalization (USD)"
+                    : source === "mercadolibre"
+                      ? "Sales count"
+                      : "Review volume"}
+              </p>
+              <strong>
+                {loading
+                  ? "—"
+                  : source === "coingecko"
+                    ? metrics.marketCap === null
+                      ? "—"
+                      : money(metrics.marketCap)
+                    : metrics.reviews.toLocaleString()}
+              </strong>
+              <small>total signals</small>
+            </div>
+          </article>
         </section>
 
         <section className="grid">
-          <article className="panel price-panel"><div className="panel-head"><div><p>Value comparison</p><h2>Highest {sourceMetadata[source].measureLabel.toLowerCase()}</h2></div><span>{topProducts.length} items</span></div>{loading ? <div className="loading"><i />Loading products…</div> : <Suspense fallback={<div className="chart chart-loading" role="status">Loading visualization…</div>}><EChart option={barOption} label="Catalog measurement comparison" /></Suspense>}</article>
-          <article className="panel category-panel"><div className="panel-head"><div><p>Distribution</p><h2>By category</h2></div></div>{loading ? <div className="loading"><i />Loading products…</div> : <Suspense fallback={<div className="chart chart-loading" role="status">Loading visualization…</div>}><EChart option={pieOption} label="Category distribution" /></Suspense>}</article>
-          <article className="panel rating-panel"><div className="panel-head"><div><p>Quality trend</p><h2>{source === "openfood" ? "Nutri-Score grade distribution" : "Rating distribution"}</h2></div></div>{loading ? <div className="loading"><i />Loading products…</div> : <Suspense fallback={<div className="chart chart-loading" role="status">Loading visualization…</div>}><EChart option={ratingOption} label="Product rating trend" /></Suspense>}</article>
-          <article className="panel inventory-panel"><div className="panel-head"><div><p>Catalog</p><h2>Product details</h2></div><span>{visibleProducts.length} records</span></div>
-            <div className="table-wrap"><table><thead><tr><th>Record</th><th>Category</th><th>{sourceMetadata[source].measureLabel}</th><th>{source === "openfood" ? "Nutri-Score grade" : "Rating"}</th><th>Signals</th></tr></thead><tbody>
-              {loading ? <tr><td colSpan={5}>Loading live products…</td></tr> : visibleProducts.length === 0 ? <tr><td colSpan={5}><div className="empty-state">No matching records. Try resetting filters or searching another term.</div></td></tr> : visibleProducts.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize).map((p) => <tr key={`${p.id}-${p.name}`}><td><div className="product"><div className="thumb">{p.image ? <img src={p.image} alt="" loading="lazy" decoding="async" /> : p.name.slice(0, 1)}</div><div><strong>{p.name}</strong><small>{p.brand}</small></div></div></td><td><span className="category">{humanize(p.category)}</span></td><td>{formatMeasure(p)}</td><td><span className="rating">★ {source === "openfood" ? (p.nutritionGrade?.toUpperCase() ?? "—") : (p.rating === null ? "—" : p.rating.toFixed(1))}</span></td><td>{(p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount)?.toLocaleString() ?? "—"}</td></tr>)}
-            </tbody></table></div>
-            {!loading && visibleProducts.length > 0 && <div className="table-footer"><label>Rows<select value={tablePageSize} onChange={(e) => setTablePageSize(Number(e.target.value))}><option value={8}>8</option><option value={16}>16</option><option value={24}>24</option></select></label><span>{Math.min((tablePage - 1) * tablePageSize + 1, visibleProducts.length)}–{Math.min(tablePage * tablePageSize, visibleProducts.length)} of {visibleProducts.length}</span><button type="button" onClick={() => setTablePage((page) => Math.max(1, page - 1))} disabled={tablePage === 1}>Previous</button><button type="button" onClick={() => setTablePage((page) => Math.min(Math.ceil(visibleProducts.length / tablePageSize), page + 1))} disabled={tablePage * tablePageSize >= visibleProducts.length}>Next</button></div>}
+          <article className="panel price-panel">
+            <div className="panel-head">
+              <div>
+                <p>Value comparison</p>
+                <h2>
+                  Highest {sourceMetadata[source].measureLabel.toLowerCase()}
+                </h2>
+              </div>
+              <span>{topProducts.length} items</span>
+            </div>
+
+            {loading ? (
+              <div className="loading">
+                <i />
+                Loading products…
+              </div>
+            ) : (
+              <DeferredChart
+                option={barOption}
+                label="Catalog measurement comparison"
+              />
+            )}
+          </article>
+
+          <article className="panel category-panel">
+            <div className="panel-head">
+              <div>
+                <p>Distribution</p>
+                <h2>By category</h2>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="loading">
+                <i />
+                Loading products…
+              </div>
+            ) : (
+              <DeferredChart
+                option={pieOption}
+                label="Category distribution"
+              />
+            )}
+          </article>
+
+          <article className="panel rating-panel">
+            <div className="panel-head">
+              <div>
+                <p>Quality trend</p>
+                <h2>
+                  {source === "openfood"
+                    ? "Nutri-Score grade distribution"
+                    : "Rating distribution"}
+                </h2>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="loading">
+                <i />
+                Loading products…
+              </div>
+            ) : (
+              <DeferredChart
+                option={ratingOption}
+                label="Product rating trend"
+              />
+            )}
+          </article>
+
+          <article className="panel inventory-panel">
+            <div className="panel-head">
+              <div>
+                <p>Catalog</p>
+                <h2>Product details</h2>
+              </div>
+              <span>{visibleProducts.length} records</span>
+            </div>
+
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Record</th>
+                    <th>Category</th>
+                    <th>{sourceMetadata[source].measureLabel}</th>
+                    <th>
+                      {source === "openfood"
+                        ? "Nutri-Score grade"
+                        : "Rating"}
+                    </th>
+                    <th>Signals</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={5}>Loading live products…</td>
+                    </tr>
+                  ) : visibleProducts.length === 0 ? (
+                    <tr>
+                      <td colSpan={5}>
+                        <div className="empty-state">
+                          No matching records. Try resetting filters or
+                          searching another term.
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    visibleProducts
+                      .slice(
+                        (tablePage - 1) * tablePageSize,
+                        tablePage * tablePageSize
+                      )
+                      .map((p) => (
+                        <tr key={`${p.id}-${p.name}`}>
+                          <td>
+                            <div className="product">
+                              <div className="thumb">
+                                {p.image ? (
+                                  <img
+                                    src={optimizedThumbnailUrl(p.image)}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    width={38}
+                                    height={38}
+                                  />
+                                ) : (
+                                  p.name.slice(0, 1)
+                                )}
+                              </div>
+                              <div>
+                                <strong>{p.name}</strong>
+                                <small>{p.brand}</small>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <span className="category">
+                              {humanize(p.category)}
+                            </span>
+                          </td>
+                          <td>{formatMeasure(p)}</td>
+                          <td>
+                            <span className="rating">
+                              ★{" "}
+                              {source === "openfood"
+                                ? (p.nutritionGrade?.toUpperCase() ?? "—")
+                                : p.rating === null
+                                  ? "—"
+                                  : p.rating.toFixed(1)}
+                            </span>
+                          </td>
+                          <td>
+                            {(
+                              p.reviews ??
+                              p.ratingCount ??
+                              p.salesCount ??
+                              p.scanCount
+                            )?.toLocaleString() ?? "—"}
+                          </td>
+                        </tr>
+                      ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {!loading && visibleProducts.length > 0 && (
+              <div className="table-footer">
+                <label>
+                  Rows
+                  <select
+                    value={tablePageSize}
+                    onChange={(e) =>
+                      setTablePageSize(Number(e.target.value))
+                    }
+                  >
+                    <option value={8}>8</option>
+                    <option value={16}>16</option>
+                    <option value={24}>24</option>
+                  </select>
+                </label>
+
+                <span>
+                  {Math.min(
+                    (tablePage - 1) * tablePageSize + 1,
+                    visibleProducts.length
+                  )}
+                  –
+                  {Math.min(
+                    tablePage * tablePageSize,
+                    visibleProducts.length
+                  )}{" "}
+                  of {visibleProducts.length}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTablePage((page) => Math.max(1, page - 1))
+                  }
+                  disabled={tablePage === 1}
+                >
+                  Previous
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTablePage((page) =>
+                      Math.min(
+                        Math.ceil(visibleProducts.length / tablePageSize),
+                        page + 1
+                      )
+                    )
+                  }
+                  disabled={
+                    tablePage * tablePageSize >= visibleProducts.length
+                  }
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </article>
         </section>
       </div>
     </main>
   );
 }
+

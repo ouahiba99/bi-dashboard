@@ -135,3 +135,81 @@ button { cursor: pointer; }
 @media (max-width: 760px) { .analysis-strip { grid-template-columns: repeat(2, 1fr); }.filterbar { grid-template-columns: repeat(2, minmax(100px, 1fr)); } }
 
 .chart-loading { display: grid; place-items: center; color: #98a2b3; font-size: 12px; }
+/* Lighthouse: accessibility and readability improvements */
+.source-options button b {
+  color: #596579;
+  font-size: 11px;
+}
+
+.heading p,
+.panel-head p {
+  color: #667085;
+  font-size: 12px;
+}
+
+.filterbar label {
+  color: #596579;
+  font-size: 12px;
+}
+
+.filterbar select,
+.filterbar button {
+  font-size: 12px;
+}
+
+.response-meta,
+.table-footer {
+  font-size: 12px;
+}
+
+.analysis-strip span,
+.kpis small,
+.product small {
+  color: #667085;
+  font-size: 12px;
+}
+
+.panel-head > span {
+  font-size: 12px;
+}
+
+th {
+  color: #596579;
+  font-size: 11px;
+}
+
+td {
+  font-size: 13px;
+}
+
+button,
+input,
+select {
+  font-size: 13px;
+}
+
+.source-options button span {
+  font-size: 12px;
+}
+
+/* Lighthouse accessibility: readable secondary text */
+.response-meta,
+.kpis small,
+.product small,
+.panel-head > span,
+.table-footer,
+.table-footer label,
+.chart-loading {
+  color: #596579;
+}
+
+th,
+.filterbar label,
+.filterbar button,
+.category {
+  color: #596579;
+}
+
+.kpis strong em {
+  color: #596579;
+}

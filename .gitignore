@@ -5,3 +5,8 @@ dist
 data/*.db
 data/*.db-shm
 data/*.db-wal
+
+# Lighthouse reports and local editor files
+.lighthouseci/
+*.swp
+*.swo
