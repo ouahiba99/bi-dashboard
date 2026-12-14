@@ -63,6 +63,52 @@ test("provider requests do not retry permanent client errors", async () => {
   }
 });
 
+test("provider retries are bounded to the configured number of attempts", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("provider unavailable", {
+      status: 503,
+      headers: { "Retry-After": "0" },
+    });
+  }) as typeof fetch;
+
+  try {
+    await assert.rejects(
+      fetchJsonWithTimeout("https://provider.example.test/items", undefined, 8000, 2),
+      /Request failed \(503\)/
+    );
+    assert.equal(calls, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("invalid JSON is not retried as a transient provider failure", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("{invalid json", {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }) as typeof fetch;
+
+  try {
+    await assert.rejects(
+      fetchJsonWithTimeout("https://provider.example.test/items"),
+      SyntaxError
+    );
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("provider retry delays can be cancelled by the caller", async () => {
   const originalFetch = globalThis.fetch;
   const controller = new AbortController();
