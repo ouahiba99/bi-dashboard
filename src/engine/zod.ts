@@ -40,7 +40,15 @@ function field(p: Prop, ctx: Context): z.ZodTypeAny {
         const variant = p.schemas?.find((s) => s.options.value === v?.kind);
         if (!variant) return c.addIssue({ code: "custom", message: "Unknown type" });
         const r = toZod(variant.schema, ctx).safeParse(v);
-        if (!r.success) r.error.issues.forEach((i) => c.addIssue(i));
+        if (!r.success) {
+  r.error.issues.forEach((issue) => {
+    c.addIssue({
+      code: "custom",
+      path: issue.path,
+      message: issue.message,
+    });
+  });
+}
       });
     default:
       return z.string();
