@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchCatalog, mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
+import { fetchCatalog, getFallback, mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
 import { isValidMeasurement } from "../src/domain/catalog.ts";
 
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -14,6 +14,24 @@ const record = (overrides: Record<string, unknown> = {}) => ({
   reviews: null,
   discount: null,
   ...overrides,
+});
+
+test("offline fallback data passes through the same normalization pipeline", () => {
+  const emptyQueryFallback = getFallback("fake", "");
+  assert.ok(emptyQueryFallback.length > 0);
+  assert.equal(emptyQueryFallback[0].source, "fake");
+  assert.deepEqual(emptyQueryFallback[0].measurements, [
+    { kind: "price", value: 109.95, currency: "USD" },
+  ]);
+  assert.equal(typeof emptyQueryFallback[0].completeness, "number");
+  assert.equal(typeof emptyQueryFallback[0].qualityScore, "number");
+
+  const unmatchedQueryFallback = getFallback("openlibrary", "no matching sample title");
+  assert.ok(unmatchedQueryFallback.length > 0);
+  assert.equal(unmatchedQueryFallback[0].source, "openlibrary");
+  assert.deepEqual(unmatchedQueryFallback[0].measurements, [
+    { kind: "publication_year", value: 2008 },
+  ]);
 });
 
 test("retail prices retain their source currency", () => {

@@ -1295,6 +1295,13 @@ export default function App() {
                                     decoding="async"
                                     width={38}
                                     height={38}
+                                    onError={(event) => {
+                                      const image = event.currentTarget;
+                                      if (image.dataset.fallback !== "true" && p.image) {
+                                        image.dataset.fallback = "true";
+                                        image.src = p.image;
+                                      }
+                                    }}
                                   />
                                 ) : (
                                   p.name.slice(0, 1)
