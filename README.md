@@ -46,7 +46,9 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Lighthouse CI runs against the built production app on pull requests and phase branches.
 - Three desktop Lighthouse runs are collected per build to reduce one-run noise.
 - Performance, accessibility, best-practices, and SEO scores are recorded as warning-level baselines before enforcing stricter budgets.
-- Lighthouse HTML/JSON reports are retained as GitHub Actions artifacts for 14 days.
+- CI runs `npm audit --audit-level=moderate`, the catalog test suite, the production build, and Lighthouse CI.
+- Lighthouse HTML/JSON reports are uploaded as GitHub Actions artifacts for 14 days.
+- Optimized DummyJSON thumbnails fall back to their original image URL if the image optimization service fails.
 
 ### User Experience
 - Responsive desktop and mobile layouts.
