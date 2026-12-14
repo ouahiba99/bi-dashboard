@@ -36,11 +36,17 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Lazy-loaded ECharts visualizations so chart code is fetched separately from the initial application bundle.
 - Separate React and ECharts vendor chunks in production builds.
 - Deferred product-image loading with asynchronous image decoding.
-- Request deduplication.
-- Eight-second API request timeout.
+- Request deduplication with consumer-aware cancellation when searches or filters change.
+- Eight-second API timeout covering both response headers and body parsing.
 - Response latency and cache-status indicators.
 - Refresh and retry controls.
 - Offline fallback datasets when an API is unavailable.
+
+### Performance Auditing
+- Lighthouse CI runs against the built production app on pull requests and phase branches.
+- Three desktop Lighthouse runs are collected per build to reduce one-run noise.
+- Performance, accessibility, best-practices, and SEO scores are recorded as warning-level baselines before enforcing stricter budgets.
+- Lighthouse HTML/JSON reports are retained as GitHub Actions artifacts for 14 days.
 
 ### User Experience
 - Responsive desktop and mobile layouts.
