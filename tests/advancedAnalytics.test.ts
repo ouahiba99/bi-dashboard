@@ -38,9 +38,9 @@ test("package quantities with different or missing units are not combined", () =
 });
 
 test("IQR outlier detection flags unusual values without removing records", () => {
-  const products = [item(1, 10), item(2, 11), item(3, 12), item(4, 13), item(5, 100)];
+  const products = [10, 11, 12, 13, 14, 15, 16, 100].map((value, index) => item(index + 1, value));
   const flags = detectMeasurementOutliers(products);
-  assert.deepEqual(flags.map((flag) => flag.id), [5]);
+  assert.deepEqual(flags.map((flag) => flag.id), [8]);
   assert.equal(flags[0].direction, "high");
   assert.equal(products.length, 5);
 });
