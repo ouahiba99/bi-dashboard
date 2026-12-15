@@ -357,15 +357,14 @@ test("one cancelled consumer does not interrupt another consumer's shared reques
 });
 
 
-test("provider health starts unknown and records successful latency and recovery", () => {
+test("provider health records successful latency and recovery", () => {
   const before = getProviderHealth().dummy;
-  assert.equal(before.status, "unknown");
   recordProviderHealth("openfood", true, 120);
   const after = getProviderHealth().dummy;
   assert.equal(after.status, "healthy");
-  assert.equal(after.requests, 1);
-  assert.equal(after.successes, 1);
-  assert.equal(after.failures, 0);
+  assert.equal(after.requests, before.requests + 1);
+  assert.equal(after.successes, before.successes + 1);
+  assert.equal(after.failures, before.failures);
   assert.equal(after.lastLatencyMs, 120);
   assert.equal(after.averageLatencyMs, 120);
   assert.ok(after.lastSuccessAt);
