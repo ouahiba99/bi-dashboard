@@ -238,6 +238,41 @@ export default function App() {
 
     const started = performance.now();
     const options: FetchOptions = { category, limit };
+
+    if (source === "webdata") {
+      setWebDataMeta(null);
+      fetchWebBooksDataset(controller.signal)
+        .then((dataset) => {
+          if (!active) return;
+          const needle = submitted.trim().toLowerCase();
+          const matchingRows = dataset.rows.filter((row) =>
+            (!needle || `${row.title} ${row.category}`.toLowerCase().includes(needle)) &&
+            (category === "All categories" || row.category === category)
+          ).slice(0, limit);
+          const items = normalizeCatalog("webdata", mapWebBooksRows(matchingRows));
+          const scrapedAt = Date.parse(dataset.scrapedAt);
+          setWebDataMeta({ source: dataset.source, scrapedAt: dataset.scrapedAt });
+          setProducts(items);
+          setDataUpdatedAt(scrapedAt);
+          setLatency(Math.round(performance.now() - started));
+          recordProviderHealth("webdata", true, performance.now() - started);
+        })
+        .catch((caught: unknown) => {
+          if (!active || (caught instanceof Error && caught.name === "AbortError")) return;
+          setProducts([]);
+          setWebDataMeta(null);
+          setDataUpdatedAt(null);
+          setLatency(Math.round(performance.now() - started));
+          setError(`Web data could not be loaded: ${caught instanceof Error ? caught.message : "Unknown data error"}`);
+          recordProviderHealth("webdata", false, performance.now() - started, caught);
+        })
+        .finally(() => active && setLoading(false));
+
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
     const cacheKey = catalogCacheKey(source, submitted, category, limit);
     const cached = catalogCache.get(cacheKey);
 
@@ -766,13 +801,13 @@ export default function App() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setSubmitted(search.trim() || "phone");
+    setSubmitted(search.trim() || (source === "webdata" ? "" : "phone"));
   }
 
   async function compareAllProviders() {
     setComparisonLoading(true);
     setComparisonError("");
-    const selectedSources = Object.keys(sources) as Source[];
+    const selectedSources = (Object.keys(sources) as Source[]).filter((provider) => provider !== "webdata");
     const results = await Promise.allSettled(selectedSources.map(async (provider) => {
       const key = catalogCacheKey(provider, submitted, "All categories", limit);
       const cached = catalogCache.get(key);
