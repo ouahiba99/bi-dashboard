@@ -5,6 +5,8 @@ on:
     branches:
       - main
   workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * *"
 
 permissions:
   contents: read
@@ -37,6 +39,9 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+      - name: Scrape and validate Books to Scrape
+        run: npm run scrape
 
       - name: Build for GitHub Pages
         run: npm run build

@@ -33,7 +33,7 @@ jobs:
         run: npm run build
 
       - name: Run Lighthouse audits
-        run: npx --yes @lhci/cli@0.14.0 autorun --config=./lighthouserc.json
+        run: npx --yes @lhci/cli@0.16.1 autorun --config=./lighthouserc.json
 
       - name: Upload Lighthouse reports
         if: always()
