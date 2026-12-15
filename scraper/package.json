@@ -1,0 +1,11 @@
+{
+  "name": "bi-dashboard-scraper",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scrape": "node --experimental-strip-types scrape.ts"
+  },
+  "dependencies": {
+    "cheerio": "1.0.0"
+  }
+}
