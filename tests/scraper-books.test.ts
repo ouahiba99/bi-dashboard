@@ -9,6 +9,24 @@ const fixturePath = fileURLToPath(
 );
 const fixture = await readFile(fixturePath, "utf8");
 
+test("Books to Scrape category parser extracts same-origin category URLs from saved HTML", () => {
+  const categories = booksToScrapeAdapter.parseCategories(
+    fixture,
+    "https://books.toscrape.com/",
+  );
+
+  assert.deepEqual(categories, [
+    {
+      name: "Fiction",
+      url: "https://books.toscrape.com/catalogue/category/books/fiction_10/index.html",
+    },
+    {
+      name: "Nonfiction",
+      url: "https://books.toscrape.com/catalogue/category/books/nonfiction_13/index.html",
+    },
+  ]);
+});
+
 test("Books to Scrape parser extracts flat rows and pagination from saved HTML", () => {
   const result = booksToScrapeAdapter.parseCategoryPage(
     fixture,
@@ -47,6 +65,14 @@ test("Books to Scrape parser rejects pages without product cards", () => {
   assert.throws(
     () => booksToScrapeAdapter.parseCategoryPage("<html><body>maintenance</body></html>", "Fiction", "https://books.toscrape.com/"),
     /No book cards found/,
+  );
+});
+
+test("Books to Scrape parser rejects unknown availability text", () => {
+  const malformed = fixture.replace("In stock", "Availability unknown");
+  assert.throws(
+    () => booksToScrapeAdapter.parseCategoryPage(malformed, "Philosophy", "https://books.toscrape.com/"),
+    /Missing or invalid availability status/,
   );
 });
 
