@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { Measurement } from "../domain/catalog";
-import { fetchWebBooksDataset, mapWebBooksRows } from "./webBooks";
+import { fetchWebBooksDataset, mapWebBooksRows } from "./webBooks.ts";
 
 export type Source = "dummy" | "fake" | "mercadolibre" | "platzi" | "openlibrary" | "openfood" | "coingecko" | "makeup" | "webdata";
 
