@@ -12,7 +12,7 @@ const ratings: Record<string, number> = {
 
 function parsePrice(value: string): number {
   const numeric = value.replace(/[^0-9.,-]/g, "").replace(",", ".");
-  const price = Number(numeric);
+  const price = numeric ? Number(numeric) : Number.NaN;
   if (!Number.isFinite(price) || price < 0) {
     throw new Error(`Invalid book price: ${value}`);
   }
@@ -20,7 +20,7 @@ function parsePrice(value: string): number {
 }
 
 function parseRating(classes: string | undefined): number {
-  const ratingClass = (classes ?? "").split(/\s+/).find((name) => name in ratings);
+  const ratingClass = (classes ?? "").split(/\s+/).find((name) => Object.hasOwn(ratings, name));
   if (!ratingClass) throw new Error(`Missing or invalid star rating class: ${classes ?? "(none)"}`);
   return ratings[ratingClass];
 }
@@ -72,13 +72,22 @@ export const booksToScrapeAdapter: ScraperAdapter<BookRow> = {
       const priceText = card.find(".price_color").first().text().trim();
       const ratingClasses = card.find(".star-rating").attr("class");
       const availability = card.find(".availability").text().replace(/\s+/g, " ").trim().toLowerCase();
+      const inStock = availability.includes("in stock")
+        ? "yes"
+        : availability.includes("out of stock")
+          ? "no"
+          : null;
+
+      if (inStock === null) {
+        throw new Error(`Missing or invalid availability status for "${title || "unknown book"}": ${availability || "(empty)"}`);
+      }
 
       const parsed = BookRowSchema.safeParse({
         title,
         category,
         price: parsePrice(priceText),
         rating: parseRating(ratingClasses),
-        inStock: availability.includes("in stock") ? "yes" : "no",
+        inStock,
       });
 
       if (!parsed.success) {
