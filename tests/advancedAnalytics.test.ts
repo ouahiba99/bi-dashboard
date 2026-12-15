@@ -42,7 +42,7 @@ test("IQR outlier detection flags unusual values without removing records", () =
   const flags = detectMeasurementOutliers(products);
   assert.deepEqual(flags.map((flag) => flag.id), [8]);
   assert.equal(flags[0].direction, "high");
-  assert.equal(products.length, 5);
+  assert.equal(products.length, 8);
 });
 
 test("outlier detection leaves small groups unclassified", () => {
