@@ -16,6 +16,12 @@ import {
   sources,
 } from "./services/catalog";
 import type { FetchOptions, Product, Source } from "./services/catalog";
+import {
+  analyticsProductKey,
+  buildCategoryBenchmarks,
+  detectMeasurementOutliers,
+  getDataQualityFlags,
+} from "./engine/advancedAnalytics";
 
 const EChart = lazy(() =>
   import("./components/EChart").then(({ EChart }) => ({
@@ -211,6 +217,9 @@ export default function App() {
   const [providerHealth, setProviderHealth] = useState(() => getProviderHealth());
   const [tablePage, setTablePage] = useState(1);
   const [tablePageSize, setTablePageSize] = useState(8);
+  const [comparisonProducts, setComparisonProducts] = useState<Product[] | null>(null);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [comparisonError, setComparisonError] = useState("");
 
   useEffect(() => subscribeProviderHealth(() => setProviderHealth(getProviderHealth())), []);
 
@@ -265,6 +274,11 @@ export default function App() {
   useEffect(() => {
     setTablePage(1);
   }, [source, submitted, category, tag, minRating, sort, tablePageSize, limit]);
+
+  useEffect(() => {
+    setComparisonProducts(null);
+    setComparisonError("");
+  }, [submitted, limit]);
 
   const categoryOptions = useMemo(() => {
     const values = [
@@ -500,6 +514,19 @@ export default function App() {
       categoryCount,
     };
   }, [visibleProducts]);
+
+  const comparisonBenchmarks = useMemo(
+    () => buildCategoryBenchmarks(comparisonProducts ?? []),
+    [comparisonProducts]
+  );
+  const comparisonOutliers = useMemo(
+    () => detectMeasurementOutliers(comparisonProducts ?? []),
+    [comparisonProducts]
+  );
+  const comparisonOutlierKeys = useMemo(
+    () => new Set(comparisonOutliers.map((item) => item.key)),
+    [comparisonOutliers]
+  );
 
   const categoryData = useMemo(() => {
     const map = new Map<string, number>();
@@ -737,6 +764,26 @@ export default function App() {
     setSubmitted(search.trim() || "phone");
   }
 
+  async function compareAllProviders() {
+    setComparisonLoading(true);
+    setComparisonError("");
+    const selectedSources = Object.keys(sources) as Source[];
+    const results = await Promise.allSettled(selectedSources.map(async (provider) => {
+      const key = catalogCacheKey(provider, submitted, "All categories", limit);
+      const cached = catalogCache.get(key);
+      if (cached) return cached;
+      const records = await fetchCatalog(provider, submitted, { category: "All categories", limit });
+      catalogCache.set(key, records, undefined, Date.now());
+      return records;
+    }));
+    const successful = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+    const failed = results.filter((result) => result.status === "rejected").length;
+    setComparisonProducts(successful);
+    if (!successful.length) setComparisonError("No provider returned comparable live data. Try again later.");
+    else if (failed) setComparisonError(`${failed} provider(s) failed and were excluded; no offline samples were mixed into the comparison.`);
+    setComparisonLoading(false);
+  }
+
   function refreshCatalogData() {
     const key = catalogCacheKey(source, submitted, category, limit);
     catalogCache.delete(key);
@@ -763,6 +810,10 @@ export default function App() {
       "market_volume_usd",
       "source_url",
       "source",
+      "data_quality_flags",
+      "comparable_group",
+      "iqr_outlier",
+      "outlier_direction",
     ];
 
     const rows = visibleProducts.map((p) => {
@@ -793,6 +844,10 @@ export default function App() {
         p.marketVolume,
         p.sourceUrl,
         p.source ?? source,
+        getDataQualityFlags(p).join("|"),
+        measurement ? `${measurement.kind}:${unit || "unspecified"}:${p.category}` : "",
+        comparisonOutlierKeys.has(analyticsProductKey(p)) ? "true" : "false",
+        comparisonOutliers.find((flag) => flag.key === analyticsProductKey(p))?.direction ?? "",
       ];
     });
 
@@ -1107,6 +1162,55 @@ export default function App() {
             <span>Categories</span>
             <strong>{loading ? "—" : metrics.categoryCount}</strong>
           </div>
+        </section>
+
+        <section className="advanced-analytics" aria-labelledby="advanced-analytics-title">
+          <div className="advanced-analytics-heading">
+            <div>
+              <p>Cross-provider intelligence</p>
+              <h2 id="advanced-analytics-title">Comparable benchmarks & outliers</h2>
+              <small>Only matching categories, metric types, and exact currencies or units are grouped. No FX or unit conversion is applied.</small>
+            </div>
+            <button type="button" onClick={compareAllProviders} disabled={comparisonLoading}>
+              {comparisonLoading ? "Comparing providers…" : "Compare all providers"}
+            </button>
+          </div>
+          {comparisonError && <p className="comparison-message" role="status">{comparisonError}</p>}
+          {comparisonProducts === null ? (
+            <p className="comparison-empty">Run a comparison to fetch the current query across all eight providers. Failed providers are excluded, not replaced with sample data.</p>
+          ) : (
+            <>
+              <div className="comparison-summary">
+                <span><b>{new Set(comparisonProducts.map((item) => item.source)).size}</b> providers returned data</span>
+                <span><b>{comparisonProducts.length}</b> records analyzed</span>
+                <span><b>{comparisonBenchmarks.length}</b> comparable groups</span>
+                <span><b>{comparisonOutliers.length}</b> IQR outlier flags</span>
+              </div>
+              {comparisonBenchmarks.length ? (
+                <div className="benchmark-table-wrap">
+                  <table className="benchmark-table">
+                    <thead><tr><th>Category</th><th>Metric</th><th>Currency / unit</th><th>Samples</th><th>Median</th><th>Rating data</th><th>Inventory data</th></tr></thead>
+                    <tbody>
+                      {comparisonBenchmarks.slice(0, 12).map((benchmark) => (
+                        <tr key={`${benchmark.category}-${benchmark.measurementKind}-${benchmark.dimension}`}>
+                          <td>{humanize(benchmark.category)}</td>
+                          <td>{benchmark.measurementKind.replace(/_/g, " ")}</td>
+                          <td>{benchmark.dimension}</td>
+                          <td>{benchmark.sampleCount}</td>
+                          <td>{benchmark.median.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                          <td>{benchmark.ratingCount}/{benchmark.sampleCount}</td>
+                          <td>{benchmark.availabilityCount}/{benchmark.sampleCount}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <p className="comparison-empty">No records shared an exact category, metric type, and currency/unit. Incompatible records remain separate.</p>}
+              {comparisonOutliers.length > 0 && (
+                <p className="outlier-note">Outlier review: {comparisonOutliers.slice(0, 5).map((flag) => `${flag.id} (${flag.direction}, ${flag.value.toLocaleString()})`).join(" · ")}. Flags use the 1.5×IQR rule and never remove records.</p>
+              )}
+            </>
+          )}
         </section>
 
         <section className="kpis">

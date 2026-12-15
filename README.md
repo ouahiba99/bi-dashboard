@@ -22,6 +22,17 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Source-aware measures, currencies, and units.
 - CSV export of the visible filtered dataset.
 
+### Advanced Analytics & Comparisons
+- Opt-in comparison fetch across all eight providers for the current search.
+- Category benchmarks grouped only by exact category, measurement kind, and currency/unit.
+- Median benchmarks include sample counts and coverage counts for ratings and inventory data.
+- Inter-provider currency conversion and unit conversion are intentionally not inferred; USD, BRL, grams, kilograms, crypto prices, and other distinct measures remain separate.
+- IQR-based outlier flags (1.5×IQR) are advisory and never remove or rewrite source records.
+- Failed providers are excluded from comparison results; offline sample records are not mixed into live comparisons.
+- CSV exports include data-quality flags, comparability group metadata, and outlier status/direction.
+- Rating averages are not combined across providers because rating scales and semantics are not guaranteed to match.
+- No historical trend is fabricated from current snapshots; trend analysis requires timestamped observations over time.
+
 ### Data Quality & Governance
 - Zod runtime validation.
 - Normalization into a common product model.
