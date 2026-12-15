@@ -1,10 +1,11 @@
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { BooksDatasetSchema } from "../src/domain/books.ts";
 import { booksToScrapeAdapter } from "./adapters/booksToScrape.ts";
 import { crawlByCategory } from "./crawl.ts";
 
-const outputPath = resolve(process.cwd(), "public/data/books.json");
+const outputPath = fileURLToPath(new URL("../public/data/books.json", import.meta.url));
 const temporaryPath = `${outputPath}.${process.pid}.tmp`;
 
 async function main(): Promise<void> {
@@ -17,7 +18,7 @@ async function main(): Promise<void> {
     rows,
   });
 
-  await mkdir(resolve(process.cwd(), "public/data"), { recursive: true });
+  await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(temporaryPath, `${JSON.stringify(dataset, null, 2)}\n`, {
     encoding: "utf8",
     flag: "wx",
