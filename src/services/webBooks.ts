@@ -1,4 +1,4 @@
-import { BooksDatasetSchema, type BookRow } from "../domain/books";
+import { BooksDatasetSchema, type BookRow } from "../domain/books.ts";
 import type { Product } from "./catalog";
 
 export async function fetchWebBooksDataset(signal?: AbortSignal) {
