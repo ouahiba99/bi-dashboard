@@ -1,13 +1,13 @@
 # BI Dashboard
 
-A responsive React and TypeScript dashboard for exploring and comparing live marketplace, book, food, beauty, and cryptocurrency catalog data across eight public APIs.
+A responsive React and TypeScript dashboard for exploring and comparing live marketplace, book, food, beauty, and cryptocurrency catalog data across eight public APIs plus a scheduled web-scraped book catalog.
 
 The dashboard provides a unified view of heterogeneous data sources through normalized product records, interactive analytics, data-quality metrics, configurable catalog exploration, and visible data provenance.
 
 ## Features
 
 ### Data Discovery
-- Eight integrated public data sources.
+- Eight live API sources plus one scheduled web-scraped source.
 - Search across supported catalogs.
 - Source-specific category and tag filtering.
 - Minimum-rating and result-count controls.
@@ -32,6 +32,14 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - CSV exports include data-quality flags, comparability group metadata, and outlier status/direction.
 - Rating averages are not combined across providers because rating scales and semantics are not guaranteed to match.
 - No historical trend is fabricated from current snapshots; trend analysis requires timestamped observations over time.
+
+### Scheduled Web Scraping
+- Node.js and TypeScript scraper in `scraper/`, using Cheerio and one adapter module per website.
+- First adapter: Books to Scrape, crawled category by category with title, category, GBP price, 1–5 star rating, and yes/no stock status.
+- Checks `robots.txt` before crawling, stops when policy cannot be verified, honors applicable crawl-delay values, and sends no more than one request per second.
+- Scraping runs only in GitHub Actions; the static frontend reads the generated `public/data/books.json` file and never scrapes a third-party site.
+- Zod validates the complete dataset before an atomic file replacement. Empty or invalid results fail the workflow and leave the previous committed dataset available for the live Pages build.
+- The parser tests use a saved HTML fixture and make no network requests.
 
 ### Data Quality & Governance
 - Zod runtime validation.
@@ -81,12 +89,14 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 | TypeScript | Type safety |
 | Vite | Development and build tooling |
 | Apache ECharts | Data visualization |
+| Cheerio | Server-side HTML parsing in the scraper only |
+| Node.js | Scheduled scraping runtime |
 | Zod | Runtime data validation |
 | REST APIs | External data integration |
 
 ## Data Sources
 
-The dashboard integrates eight public APIs:
+The dashboard integrates eight public APIs and one scheduled static web dataset:
 
 | Source | Data Domain | Supported Operations |
 |---|---|---|
@@ -98,6 +108,7 @@ The dashboard integrates eight public APIs:
 | Open Food Facts | Food products | Search, category tags, and result limits |
 | CoinGecko | Cryptocurrency | Search and crypto category filtering |
 | Makeup API | Beauty products | Search and product-type filtering |
+| Web data | Books to Scrape (daily snapshot) | Category, title, price, rating, and stock filtering |
 
 Provider-specific identifiers, categories, and attributes are normalized to provide consistent dashboard controls across different data domains.
 
@@ -151,6 +162,15 @@ Preview the production build:
 npm run preview
 ```
 
+Install the scraper dependency and refresh the dataset manually:
+
+```bash
+npm run scraper:install
+npm run scrape
+```
+
+The first `npm run scrape` also installs the pinned Cheerio dependency. The script writes `public/data/books.json` only after the full scrape and Zod validation succeed.
+
 ## Project Structure
 
 ```text
@@ -167,6 +187,13 @@ bi-dashboard/
 │   ├── styles.css
 │   └── sales.json
 ├── public/
+│   └── data/books.json
+├── scraper/
+│   ├── adapters/booksToScrape.ts
+│   ├── crawl.ts
+│   ├── http.ts
+│   ├── robots.ts
+│   └── scrape.ts
 ├── package.json
 ├── package-lock.json
 ├── tsconfig.json
