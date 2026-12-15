@@ -6,7 +6,8 @@ export type Source =
   | "openlibrary"
   | "openfood"
   | "coingecko"
-  | "makeup";
+  | "makeup"
+  | "webdata";
 
 export type CurrencyCode = "USD" | "BRL" | "EUR" | string;
 
