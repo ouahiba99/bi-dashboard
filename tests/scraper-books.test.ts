@@ -34,7 +34,7 @@ test("Books to Scrape parser extracts flat rows and pagination from saved HTML",
   ]);
   assert.equal(
     result.nextUrl,
-    "https://books.toscrape.com/catalogue/category/books/philosophy_哲学/page-2.html",
+    "https://books.toscrape.com/catalogue/category/books/philosophy_%E5%93%B2%E5%AD%A6/page-2.html",
   );
   for (const row of result.rows) {
     for (const value of Object.values(row)) {
