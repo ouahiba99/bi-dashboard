@@ -9,6 +9,8 @@ import {
   fetchCatalog,
   getFallback,
   getProviderHealth,
+  normalizeCatalog,
+  recordProviderHealth,
   subscribeProviderHealth,
   humanize,
   sourceMetadata,
@@ -16,6 +18,7 @@ import {
   sources,
 } from "./services/catalog";
 import type { FetchOptions, Product, Source } from "./services/catalog";
+import { fetchWebBooksDataset, mapWebBooksRows } from "./services/webBooks";
 import {
   analyticsProductKey,
   buildCategoryBenchmarks,
@@ -94,6 +97,7 @@ const defaultQuery: Record<Source, string> = {
   openfood: "chocolate",
   coingecko: "",
   makeup: "",
+  webdata: "",
 };
 
 const primaryMeasure = (product: Product) =>
@@ -214,6 +218,7 @@ export default function App() {
   const [cacheHit, setCacheHit] = useState(false);
   const [isFallback, setIsFallback] = useState(false);
   const [dataUpdatedAt, setDataUpdatedAt] = useState<number | null>(null);
+  const [webDataMeta, setWebDataMeta] = useState<{ source: string; scrapedAt: string } | null>(null);
   const [providerHealth, setProviderHealth] = useState(() => getProviderHealth());
   const [tablePage, setTablePage] = useState(1);
   const [tablePageSize, setTablePageSize] = useState(8);
