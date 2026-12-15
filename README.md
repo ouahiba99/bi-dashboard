@@ -379,3 +379,16 @@ API-specific filtering capabilities vary depending on the source. Some operation
 ---
 
 **BI Dashboard** — Exploring heterogeneous data through unified analytics and interactive visualization.
+
+## Deployment
+
+The project is configured for GitHub Pages deployment from the `main` branch through GitHub Actions.
+
+- Public URL: https://ouahiba99.github.io/bi-dashboard/
+- The deployment workflow runs the test suite, builds the app with the project-site base path, uploads the `dist/` artifact, and deploys it to Pages.
+- Every push to `main` triggers a deployment; deployments can also be started manually from the Actions tab.
+- Pull requests do not deploy to the public site.
+
+To enable or verify Pages, open **Settings → Pages** in the repository and ensure **Source** is set to **GitHub Actions**. The workflow also requests Pages enablement through the official configure-pages action. The first deployment may take a few minutes to become available.
+
+The Vite base path is selected only when `GITHUB_PAGES=true`, so local development and the existing root-path preview remain unchanged.
