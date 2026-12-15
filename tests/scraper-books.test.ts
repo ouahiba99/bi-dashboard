@@ -13,7 +13,7 @@ test("Books to Scrape parser extracts flat rows and pagination from saved HTML",
   const result = booksToScrapeAdapter.parseCategoryPage(
     fixture,
     "Philosophy",
-    "https://books.toscrape.com/catalogue/category/books/philosophy_哲学/index.html",
+    "https://books.toscrape.com/catalogue/category/books/philosophy_%E5%93%B2%E5%AD%A6/index.html",
   );
 
   assert.deepEqual(result.rows, [
