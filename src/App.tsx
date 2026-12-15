@@ -8,6 +8,8 @@ import {
   clearCatalogRequest,
   fetchCatalog,
   getFallback,
+  getProviderHealth,
+  subscribeProviderHealth,
   humanize,
   sourceMetadata,
   sourceTaxonomy,
@@ -206,8 +208,11 @@ export default function App() {
   const [cacheHit, setCacheHit] = useState(false);
   const [isFallback, setIsFallback] = useState(false);
   const [dataUpdatedAt, setDataUpdatedAt] = useState<number | null>(null);
+  const [providerHealth, setProviderHealth] = useState(() => getProviderHealth());
   const [tablePage, setTablePage] = useState(1);
   const [tablePageSize, setTablePageSize] = useState(8);
+
+  useEffect(() => subscribeProviderHealth(() => setProviderHealth(getProviderHealth())), []);
 
   useEffect(() => {
     let active = true;
@@ -871,6 +876,37 @@ export default function App() {
               </button>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="provider-health" aria-labelledby="provider-health-title">
+        <div className="provider-health-heading">
+          <div>
+            <p>Connection overview</p>
+            <h2 id="provider-health-title">Provider health</h2>
+          </div>
+          <span>In-memory session metrics</span>
+        </div>
+        <div className="provider-health-grid">
+          {(Object.keys(sources) as Source[]).map((key) => {
+            const health = providerHealth[key];
+            const successRate = health.requests ? Math.round((health.successes / health.requests) * 100) : null;
+            const statusLabel = health.status === "unknown" ? "Not checked" : health.status[0].toUpperCase() + health.status.slice(1);
+            return (
+              <article className="provider-health-card" key={key}>
+                <div className="provider-health-card-top">
+                  <strong>{sources[key].label}</strong>
+                  <span className={`health-status ${health.status}`}><i />{statusLabel}</span>
+                </div>
+                <div className="provider-health-stats">
+                  <span><b>{health.lastLatencyMs === null ? "—" : `${health.lastLatencyMs} ms`}</b>Last response</span>
+                  <span><b>{successRate === null ? "—" : `${successRate}%`}</b>Success rate</span>
+                  <span><b>{health.lastSuccessAt === null ? "—" : new Date(health.lastSuccessAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b>Last success</span>
+                </div>
+                {health.lastError && <p className="provider-health-error" title={health.lastError}>{health.lastError}</p>}
+              </article>
+            );
+          })}
         </div>
       </section>
 

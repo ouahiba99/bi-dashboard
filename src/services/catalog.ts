@@ -96,6 +96,63 @@ export function mercadoLibreBrand(attributes: any[] | undefined): string {
   return String(brand?.value_name ?? "").trim() || "Unknown brand";
 }
 
+export type ProviderHealthStatus = "unknown" | "healthy" | "degraded" | "unavailable";
+export type ProviderHealth = {
+  status: ProviderHealthStatus;
+  requests: number;
+  successes: number;
+  failures: number;
+  consecutiveFailures: number;
+  lastLatencyMs: number | null;
+  averageLatencyMs: number | null;
+  lastSuccessAt: number | null;
+  lastCheckedAt: number | null;
+  lastError: string | null;
+};
+
+const emptyProviderHealth = (): ProviderHealth => ({
+  status: "unknown", requests: 0, successes: 0, failures: 0,
+  consecutiveFailures: 0, lastLatencyMs: null, averageLatencyMs: null,
+  lastSuccessAt: null, lastCheckedAt: null, lastError: null,
+});
+const providerHealth: Record<Source, ProviderHealth> = {
+  dummy: emptyProviderHealth(), fake: emptyProviderHealth(),
+  mercadolibre: emptyProviderHealth(), platzi: emptyProviderHealth(),
+  openlibrary: emptyProviderHealth(), openfood: emptyProviderHealth(),
+  coingecko: emptyProviderHealth(), makeup: emptyProviderHealth(),
+};
+const providerHealthListeners = new Set<() => void>();
+
+export function getProviderHealth(): Record<Source, ProviderHealth> {
+  return Object.fromEntries(Object.entries(providerHealth).map(([key, value]) => [key, { ...value }])) as Record<Source, ProviderHealth>;
+}
+
+export function subscribeProviderHealth(listener: () => void): () => void {
+  providerHealthListeners.add(listener);
+  return () => providerHealthListeners.delete(listener);
+}
+
+export function recordProviderHealth(source: Source, success: boolean, latencyMs: number, error?: unknown): void {
+  const current = providerHealth[source];
+  const requests = current.requests + 1;
+  const successes = current.successes + (success ? 1 : 0);
+  const failures = current.failures + (success ? 0 : 1);
+  const consecutiveFailures = success ? 0 : current.consecutiveFailures + 1;
+  const averageLatencyMs = current.averageLatencyMs === null
+    ? Math.round(latencyMs)
+    : Math.round(((current.averageLatencyMs * current.requests) + latencyMs) / requests);
+  providerHealth[source] = {
+    ...current,
+    status: success ? "healthy" : consecutiveFailures >= 2 ? "unavailable" : "degraded",
+    requests, successes, failures, consecutiveFailures,
+    lastLatencyMs: Math.round(latencyMs), averageLatencyMs,
+    lastSuccessAt: success ? Date.now() : current.lastSuccessAt,
+    lastCheckedAt: Date.now(),
+    lastError: success ? null : error instanceof Error ? error.message : "Provider request failed",
+  };
+  providerHealthListeners.forEach((notify) => notify());
+}
+
 export const sources = {
   dummy: { label: "DummyJSON", short: "DJ", hint: "Marketplace catalog" },
   fake: { label: "Fake Store", short: "FS", hint: "Retail products" },
@@ -457,8 +514,20 @@ export function fetchCatalog(source: Source, query: string, options: FetchOption
       controller,
       consumers: 0,
       settled: false,
-      promise: adapters[source](query, requestOptions)
-        .then((records) => normalizeCatalog(source, records))
+      promise: (() => {
+        const startedAt = Date.now();
+        return adapters[source](query, requestOptions)
+          .then((records) => {
+            recordProviderHealth(source, true, Date.now() - startedAt);
+            return normalizeCatalog(source, records);
+          })
+          .catch((error: unknown) => {
+            if (!(error instanceof Error && error.name === "AbortError")) {
+              recordProviderHealth(source, false, Date.now() - startedAt, error);
+            }
+            throw error;
+          });
+      })()
         .finally(() => {
           created.settled = true;
           if (inFlightRequests.get(key) === created) inFlightRequests.delete(key);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchJsonWithTimeout, catalogCache, catalogCacheKey, fetchCatalog, getFallback, mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
+import { fetchJsonWithTimeout, catalogCache, catalogCacheKey, fetchCatalog, getFallback, getProviderHealth, recordProviderHealth, subscribeProviderHealth, mercadoLibreBrand, normalizeCatalog, normalizeNutritionGrade } from "../src/services/catalog.ts";
 import { isValidMeasurement } from "../src/domain/catalog.ts";
 
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -353,5 +353,43 @@ test("one cancelled consumer does not interrupt another consumer's shared reques
     assert.equal(networkSignal?.aborted, false);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("provider health records successful latency and recovery", () => {
+  const before = getProviderHealth().openfood;
+  recordProviderHealth("openfood", true, 120);
+  const after = getProviderHealth().openfood;
+  assert.equal(after.status, "healthy");
+  assert.equal(after.requests, before.requests + 1);
+  assert.equal(after.successes, before.successes + 1);
+  assert.equal(after.failures, before.failures);
+  assert.equal(after.lastLatencyMs, 120);
+  assert.notEqual(after.averageLatencyMs, null);
+  assert.ok(after.lastSuccessAt);
+});
+
+test("provider health degrades on failure and becomes unavailable after consecutive failures", () => {
+  recordProviderHealth("fake", false, 250, new Error("HTTP 503"));
+  assert.equal(getProviderHealth().fake.status, "degraded");
+  recordProviderHealth("fake", false, 500, new Error("HTTP 503"));
+  const unavailable = getProviderHealth().fake;
+  assert.equal(unavailable.status, "unavailable");
+  assert.equal(unavailable.failures, 2);
+  assert.equal(unavailable.lastError, "HTTP 503");
+  recordProviderHealth("fake", true, 90);
+  assert.equal(getProviderHealth().fake.status, "healthy");
+  assert.equal(getProviderHealth().fake.consecutiveFailures, 0);
+});
+
+test("provider health subscriptions notify consumers when metrics change", () => {
+  let notifications = 0;
+  const unsubscribe = subscribeProviderHealth(() => { notifications += 1; });
+  try {
+    recordProviderHealth("makeup", true, 45);
+    assert.equal(notifications, 1);
+  } finally {
+    unsubscribe();
   }
 });
