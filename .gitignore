@@ -1,4 +1,5 @@
 node_modules
+scraper/node_modules/
 dist
 
 # Local marketplace database
