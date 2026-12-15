@@ -6,7 +6,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "scraper:install": "npm --prefix scraper install --no-audit --no-fund --ignore-scripts --package-lock=false",
+    "scrape": "npm run scraper:install && npm --prefix scraper run scrape",
+    "test": "npm run scraper:install && node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
     "echarts": "^6.1.0",
