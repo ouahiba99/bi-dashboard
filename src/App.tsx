@@ -17,6 +17,7 @@ import {
 } from "./services/catalog";
 import type { FetchOptions, Product, Source } from "./services/catalog";
 import {
+  analyticsProductKey,
   buildCategoryBenchmarks,
   detectMeasurementOutliers,
   getDataQualityFlags,
@@ -523,7 +524,7 @@ export default function App() {
     [comparisonProducts]
   );
   const comparisonOutlierKeys = useMemo(
-    () => new Set(comparisonOutliers.map((item) => String(item.id))),
+    () => new Set(comparisonOutliers.map((item) => item.key)),
     [comparisonOutliers]
   );
 
@@ -845,8 +846,8 @@ export default function App() {
         p.source ?? source,
         getDataQualityFlags(p).join("|"),
         measurement ? `${measurement.kind}:${unit || "unspecified"}:${p.category}` : "",
-        comparisonOutlierKeys.has(String(p.id)) ? "true" : "false",
-        comparisonOutliers.find((flag) => String(flag.id) === String(p.id))?.direction ?? "",
+        comparisonOutlierKeys.has(analyticsProductKey(p)) ? "true" : "false",
+        comparisonOutliers.find((flag) => flag.key === analyticsProductKey(p))?.direction ?? "",
       ];
     });
 
@@ -1188,7 +1189,7 @@ export default function App() {
               {comparisonBenchmarks.length ? (
                 <div className="benchmark-table-wrap">
                   <table className="benchmark-table">
-                    <thead><tr><th>Category</th><th>Metric</th><th>Currency / unit</th><th>Samples</th><th>Median</th><th>Avg. rating</th><th>Availability data</th></tr></thead>
+                    <thead><tr><th>Category</th><th>Metric</th><th>Currency / unit</th><th>Samples</th><th>Median</th><th>Rating data</th><th>Inventory data</th></tr></thead>
                     <tbody>
                       {comparisonBenchmarks.slice(0, 12).map((benchmark) => (
                         <tr key={`${benchmark.category}-${benchmark.measurementKind}-${benchmark.dimension}`}>
@@ -1197,7 +1198,7 @@ export default function App() {
                           <td>{benchmark.dimension}</td>
                           <td>{benchmark.sampleCount}</td>
                           <td>{benchmark.median.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
-                          <td>{benchmark.averageRating === null ? "—" : benchmark.averageRating.toFixed(2)}</td>
+                          <td>{benchmark.ratingCount}/{benchmark.sampleCount}</td>
                           <td>{benchmark.availabilityCount}/{benchmark.sampleCount}</td>
                         </tr>
                       ))}
