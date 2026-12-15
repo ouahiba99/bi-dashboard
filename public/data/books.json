@@ -1,0 +1,12 @@
+{
+  "source": "https://books.toscrape.com",
+  "scrapedAt": "2026-12-15T00:00:00.000Z",
+  "rows": [
+    { "title": "A Light in the Attic", "category": "Poetry", "price": 51.77, "rating": 3, "inStock": "yes" },
+    { "title": "Tipping the Velvet", "category": "Historical Fiction", "price": 53.74, "rating": 1, "inStock": "yes" },
+    { "title": "Soumission", "category": "Fiction", "price": 50.10, "rating": 1, "inStock": "yes" },
+    { "title": "Sharp Objects", "category": "Mystery", "price": 47.82, "rating": 4, "inStock": "yes" },
+    { "title": "Sapiens: A Brief History of Humankind", "category": "History", "price": 54.23, "rating": 5, "inStock": "yes" },
+    { "title": "The Requiem Red", "category": "Young Adult", "price": 22.65, "rating": 1, "inStock": "no" }
+  ]
+}
