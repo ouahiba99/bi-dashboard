@@ -21,17 +21,22 @@ export type CategoryBenchmark = {
   dimension: string;
   sampleCount: number;
   median: number;
-  averageRating: number | null;
+  ratingCount: number;
   availabilityCount: number;
 };
 
 export type OutlierFlag = {
   id: number | string;
+  key: string;
   value: number;
   median: number;
   direction: "high" | "low";
   group: string;
 };
+
+export function analyticsProductKey(product: AnalyticsProduct): string {
+  return `${product.source ?? "unknown"}:${product.id}:${product.name}`;
+}
 
 function median(values: number[]): number | null {
   if (!values.length) return null;
@@ -81,16 +86,13 @@ export function buildCategoryBenchmarks(products: AnalyticsProduct[]): CategoryB
   return [...groups.values()].map((items) => {
     const first = getComparableMeasurement(items[0])!;
     const values = items.map((item) => getComparableMeasurement(item)!.value);
-    const ratings = items.map((item) => item.rating).filter(
-      (value): value is number => value !== null && value !== undefined && Number.isFinite(value)
-    );
     return {
       category: items[0].category,
       measurementKind: first.kind,
       dimension: measurementDimension(first),
       sampleCount: items.length,
       median: median(values)!,
-      averageRating: ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : null,
+      ratingCount: items.filter((item) => item.rating !== null && item.rating !== undefined && Number.isFinite(item.rating)).length,
       availabilityCount: items.filter((item) => item.stock !== null && item.stock !== undefined).length,
     };
   }).sort((a, b) => a.category.localeCompare(b.category) ||
@@ -121,6 +123,7 @@ export function detectMeasurementOutliers(products: AnalyticsProduct[], minimumS
       if (entry.value < lower || entry.value > upper) {
         flags.push({
           id: entry.product.id,
+          key: analyticsProductKey(entry.product),
           value: entry.value,
           median: center,
           direction: entry.value > upper ? "high" : "low",
