@@ -24,7 +24,7 @@ test("benchmarks combine only matching categories, metric kinds, and currencies"
   const phonesUsd = groups.find((group) => group.category === "Phones" && group.dimension === "USD" && group.measurementKind === "price");
   assert.equal(phonesUsd?.sampleCount, 3);
   assert.equal(phonesUsd?.median, 20);
-  assert.equal(phonesUsd?.averageRating, 4);
+  assert.equal(phonesUsd?.ratingCount, 3);
 });
 
 test("package quantities with different or missing units are not combined", () => {
