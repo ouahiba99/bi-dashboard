@@ -238,3 +238,28 @@ th,
 .provider-health-error { overflow: hidden; margin: 9px 0 0; color: #b42318; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .provider-health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .provider-health { padding: 12px; }.provider-health-grid { grid-template-columns: 1fr; }.provider-health-heading { align-items: flex-start; flex-direction: column; } }
+
+
+/* Opt-in cross-provider analytics */
+.advanced-analytics { margin: 14px 0; border: 1px solid #e7ebf1; border-radius: 12px; padding: 16px; background: #fff; }
+.advanced-analytics-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.advanced-analytics-heading p { margin: 0 0 4px; color: #667085; font-size: 11px; font-weight: 750; text-transform: uppercase; }
+.advanced-analytics-heading h2 { margin: 0 0 5px; color: #202939; font-size: 16px; }
+.advanced-analytics-heading small { display: block; max-width: 780px; color: #667085; font-size: 11px; line-height: 1.5; }
+.advanced-analytics-heading button { flex: 0 0 auto; min-height: 36px; border: 1px solid #2563eb; border-radius: 7px; padding: 0 12px; color: #fff; background: #2563eb; font-size: 11px; font-weight: 700; }
+.advanced-analytics-heading button:disabled { cursor: wait; opacity: .6; }
+.comparison-empty, .comparison-message, .outlier-note { margin: 13px 0 0; color: #667085; font-size: 11px; line-height: 1.5; }
+.comparison-message { color: #9a6700; }
+.comparison-summary { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin-top: 14px; }
+.comparison-summary span { display: flex; flex-direction: column; gap: 3px; border: 1px solid #edf0f4; border-radius: 8px; padding: 9px; color: #667085; font-size: 10px; }
+.comparison-summary b { color: #202939; font-size: 17px; }
+.benchmark-table-wrap { max-height: 260px; overflow: auto; margin-top: 12px; }
+.benchmark-table { min-width: 680px; }
+.benchmark-table th { z-index: 1; }
+.benchmark-table td { height: 42px; }
+.outlier-note { border-top: 1px solid #edf0f4; padding-top: 10px; }
+@media (max-width: 650px) {
+  .advanced-analytics-heading { flex-direction: column; }
+  .comparison-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .advanced-analytics-heading button { width: 100%; }
+}
