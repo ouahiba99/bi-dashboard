@@ -325,7 +325,7 @@ Supported measurement kinds include:
 
 | Measurement | Meaning | Example unit |
 |---|---|---|
-| `price` | Retail listing price | USD, BRL |
+| `price` | Retail listing price | USD, BRL, GBP |
 | `crypto_price` | Crypto asset market price | USD |
 | `market_cap` | Crypto market capitalization | USD |
 | `market_volume` | Crypto trading volume | USD |
@@ -347,6 +347,7 @@ Provider-specific fields remain nullable when a source does not supply them. Mis
 | Open Food Facts | Package quantity with unit | Categorical Nutri-Score grade (A–E) and scan count when supplied |
 | CoinGecko | Crypto price (USD) | Market cap, market volume, circulating supply |
 | Makeup API | Retail price when supplied | Rating when supplied; no assumed inventory |
+| Books to Scrape | Retail price (GBP) | 1–5 star rating and yes/no stock status |
 
 The dashboard only aggregates measurements with compatible units. For package quantities, the comparison chart groups records by unit; summary statistics are withheld when the selected records contain incompatible units.
 
@@ -371,7 +372,7 @@ The dashboard uses a lightweight request-management strategy to improve performa
 | Control | Function |
 |---|---|
 | Search | Query the selected data source |
-| Source | Switch between integrated APIs |
+| Source | Switch between integrated APIs and the static Web data snapshot |
 | Category | Filter records by category |
 | Tags | Narrow results using normalized tags |
 | Sort | Order records by relevance, the selected measurement, ratings, or available source signals |
@@ -402,6 +403,8 @@ API-specific filtering capabilities vary depending on the source. Some operation
 | `npm run dev` | Start the Vite development server |
 | `npm run build` | Type-check and generate the production build |
 | `npm run preview` | Preview the production build |
+| `npm run scraper:install` | Install the isolated scraper dependencies |
+| `npm run scrape` | Crawl permitted Books to Scrape categories and atomically refresh `public/data/books.json` |
 
 ---
 
