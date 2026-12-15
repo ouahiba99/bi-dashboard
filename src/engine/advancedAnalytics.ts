@@ -68,7 +68,7 @@ export function getComparableMeasurement(product: AnalyticsProduct): AnalyticsMe
 
 export function measurementDimension(measurement: AnalyticsMeasurement): string {
   if ("currency" in measurement) return measurement.currency.toUpperCase();
-  if ("unit" in measurement) return measurement.unit.trim().toLowerCase();
+  if ("unit" in measurement) return measurement.unit?.trim().toLowerCase() ?? "unspecified";
   return "year";
 }
 
