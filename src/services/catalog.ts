@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import type { Measurement } from "../domain/catalog";
+import { fetchWebBooksDataset, mapWebBooksRows } from "./webBooks";
 
-export type Source = "dummy" | "fake" | "mercadolibre" | "platzi" | "openlibrary" | "openfood" | "coingecko" | "makeup";
+export type Source = "dummy" | "fake" | "mercadolibre" | "platzi" | "openlibrary" | "openfood" | "coingecko" | "makeup" | "webdata";
 
 export type Product = {
   id: number;
@@ -19,7 +20,7 @@ export type Product = {
   image?: string;
   source?: Source;
   measureLabel?: string;
-  currency?: "USD" | "BRL" | "NONE";
+  currency?: "USD" | "BRL" | "GBP" | "NONE";
   measurements?: Measurement[];
   publicationYear?: number | null;
   packageQuantity?: { value: number; unit: string | null } | null;
@@ -57,9 +58,9 @@ const productSchema = z.object({
   reviews: z.number().finite().nonnegative().nullable(),
   discount: z.number().finite().min(0).max(100).nullable(),
   image: z.string().optional(),
-  source: z.enum(["dummy", "fake", "mercadolibre", "platzi", "openlibrary", "openfood", "coingecko", "makeup"]),
+  source: z.enum(["dummy", "fake", "mercadolibre", "platzi", "openlibrary", "openfood", "coingecko", "makeup", "webdata"]),
   measureLabel: z.string(),
-  currency: z.enum(["USD", "BRL", "NONE"]),
+  currency: z.enum(["USD", "BRL", "GBP", "NONE"]),
   measurements: z.array(measurementSchema),
   publicationYear: z.number().int().nullable(),
   packageQuantity: z.object({ value: z.number(), unit: z.string().nullable() }).nullable(),
@@ -120,6 +121,7 @@ const providerHealth: Record<Source, ProviderHealth> = {
   mercadolibre: emptyProviderHealth(), platzi: emptyProviderHealth(),
   openlibrary: emptyProviderHealth(), openfood: emptyProviderHealth(),
   coingecko: emptyProviderHealth(), makeup: emptyProviderHealth(),
+  webdata: emptyProviderHealth(),
 };
 const providerHealthListeners = new Set<() => void>();
 
@@ -162,6 +164,7 @@ export const sources = {
   openfood: { label: "Open Food Facts", short: "OFF", hint: "Food catalog" },
   coingecko: { label: "CoinGecko", short: "CG", hint: "Crypto asset marketplace" },
   makeup: { label: "Makeup API", short: "MU", hint: "Beauty product catalog" },
+  webdata: { label: "Web data", short: "WEB", hint: "Daily scraped book catalog · GBP" },
 } as const;
 
 export const sourceTaxonomy: Record<Source, { categories: string[]; tags: string[] }> = {
@@ -173,9 +176,10 @@ export const sourceTaxonomy: Record<Source, { categories: string[]; tags: string
   openfood: { categories: ["Beverages", "Breakfast cereals", "Bread", "Cheeses", "Chocolate", "Dairy", "Desserts", "Fruits", "Pasta", "Snacks", "Soups", "Vegetables"], tags: ["organic", "vegan", "vegetarian", "gluten-free", "dairy-free", "fair-trade", "no-added-sugar", "high-protein", "nut-free"] },
   coingecko: { categories: ["Layer 1", "DeFi", "Meme", "Stablecoins", "NFT", "Exchange", "Gaming", "Privacy"], tags: ["crypto", "token", "coin", "blockchain", "defi", "stablecoin", "meme", "nft"] },
   makeup: { categories: ["Lipstick", "Foundation", "Eyeliners", "Mascara", "Blush", "Eyeshadow", "Bronzer", "Eyeliner"], tags: ["maybelline", "l'oreal", "revlon", "nyx", "organic", "natural", "vegan", "gluten-free", "cruelty-free"] },
+  webdata: { categories: [], tags: [] },
 };
 
-export const sourceMetadata: Record<Source, { measureLabel: string; currency: "USD" | "BRL" | "NONE"; healthLabel: string }> = {
+export const sourceMetadata: Record<Source, { measureLabel: string; currency: "USD" | "BRL" | "GBP" | "NONE"; healthLabel: string }> = {
   dummy: { measureLabel: "Price", currency: "USD", healthLabel: "Marketplace" },
   fake: { measureLabel: "Price", currency: "USD", healthLabel: "Retail" },
   mercadolibre: { measureLabel: "Price", currency: "BRL", healthLabel: "Marketplace · Brazil" },
@@ -184,6 +188,7 @@ export const sourceMetadata: Record<Source, { measureLabel: string; currency: "U
   openfood: { measureLabel: "Package quantity", currency: "NONE", healthLabel: "Food catalog" },
   coingecko: { measureLabel: "Crypto price", currency: "USD", healthLabel: "Crypto market" },
   makeup: { measureLabel: "Price", currency: "USD", healthLabel: "Beauty catalog" },
+  webdata: { measureLabel: "Book price", currency: "GBP", healthLabel: "Scraped snapshot" },
 };
 
 export function humanize(value: string) {
@@ -353,8 +358,8 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
       : null;
 
     const measurements: Measurement[] = [];
-    if (price !== null && (source === "dummy" || source === "fake" || source === "mercadolibre" || source === "platzi" || source === "makeup")) {
-      measurements.push({ kind: "price", value: price, currency: source === "mercadolibre" ? "BRL" : "USD" });
+    if (price !== null && (source === "dummy" || source === "fake" || source === "mercadolibre" || source === "platzi" || source === "makeup" || source === "webdata")) {
+      measurements.push({ kind: "price", value: price, currency: source === "mercadolibre" ? "BRL" : source === "webdata" ? "GBP" : "USD" });
     }
     if (publicationYear !== null) measurements.push({ kind: "publication_year", value: publicationYear });
     if (packageQuantity) measurements.push({ kind: "package_quantity", ...packageQuantity });
@@ -460,6 +465,15 @@ const adapters: Record<Source, (query: string, options: FetchOptions) => Promise
     const data = await fetchJsonWithTimeout(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=${options.limit}${category}`, options.signal);
     return (data.products ?? []).map((p: any, i: number) => { const nutritionGrade = normalizeNutritionGrade(p.nutriscore_grade); return { id: p.code ? Number(String(p.code).replace(/\D/g, "").slice(-8)) || i : i, name: p.product_name || p.generic_name || "Unnamed product", brand: p.brands || "Unknown brand", category: humanize((p.categories_tags ?? []).filter((tag: string) => /^en:/i.test(tag)).at(-1) || p.categories_tags?.[0] || p.categories || "Food"), tags: [...new Set([...(p.categories_tags ?? []), ...(p.labels_tags ?? [])].slice(0, 12).map((tag: string) => tag.replace(/^en:/, "").replace(/[_-]+/g, " ").toLowerCase()))], price: null, packageQuantity: p.product_quantity ? { value: Number.parseFloat(String(p.product_quantity).replace(",", ".")), unit: String(p.product_quantity).match(/[a-zA-Z]+/)?.[0] ?? null } : null, rating: null, stock: null, reviews: null, nutritionGrade, scanCount: optionalNumber(p.unique_scans_n), discount: null, image: p.image_small_url, sourceUrl: p.url ?? (p.code ? `https://world.openfoodfacts.org/product/${p.code}` : null) }; });
   },
+  webdata: async (query, options) => {
+    const dataset = await fetchWebBooksDataset(options.signal);
+    const needle = query.trim().toLowerCase();
+    const rows = dataset.rows.filter((row) =>
+      (!needle || `${row.title} ${row.category}`.toLowerCase().includes(needle)) &&
+      (options.category === "All categories" || row.category === options.category)
+    );
+    return mapWebBooksRows(rows).slice(0, options.limit);
+  },
 };
 
 export function catalogCacheKey(source: Source, query: string, category: string, limit: number) { return `${source}|${query.trim().toLowerCase()}|${category}|${limit}`; }
@@ -555,6 +569,7 @@ export function getFallback(source: Source, query: string): Product[] {
     openfood: [{ id: 1, name: "Organic cereal", brand: "Natural Foods", category: "Breakfast Cereals", price: null, packageQuantity: { value: 500, unit: "g" }, rating: null, stock: null, reviews: null, nutritionGrade: null, scanCount: null, discount: null }, { id: 2, name: "Vegetable soup", brand: "Fresh Pantry", category: "Soups", price: null, packageQuantity: { value: 400, unit: "g" }, rating: null, stock: null, reviews: null, nutritionGrade: null, scanCount: null, discount: null }],
     coingecko: [{ id: 1, name: "Bitcoin", brand: "BTC", category: "Crypto Assets", price: 97000, rating: null, stock: null, reviews: null, marketCap: null, circulatingSupply: null, discount: null }, { id: 2, name: "Ethereum", brand: "ETH", category: "Crypto Assets", price: 3400, rating: null, stock: null, reviews: null, marketCap: null, circulatingSupply: null, discount: null }],
     makeup: [{ id: 1, name: "Matte Lipstick", brand: "Maybelline", category: "Lipstick", price: 8.99, rating: null, stock: null, reviews: null, discount: null }, { id: 2, name: "Fit Me Foundation", brand: "Maybelline", category: "Foundation", price: 7.99, rating: null, stock: null, reviews: null, discount: null }],
+    webdata: [],
   };
   const withTags = fallbacks[source].map((p) => ({
     ...p,
