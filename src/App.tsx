@@ -635,7 +635,9 @@ export default function App() {
             ? `${v}`
             : sourceMetadata[source].currency === "BRL"
               ? `R${v}`
-              : `${v}`,
+              : sourceMetadata[source].currency === "GBP"
+                ? `£${v}`
+                : `${v}`,
       },
     },
     yAxis: {
@@ -667,10 +669,10 @@ export default function App() {
           formatter: (p) =>
             sourceMetadata[source].currency === "USD"
               ? money(Number(p.value))
-              : sourceMetadata[source].currency === "BRL"
+              : sourceMetadata[source].currency === "BRL" || sourceMetadata[source].currency === "GBP"
                 ? new Intl.NumberFormat(undefined, {
                     style: "currency",
-                    currency: "BRL",
+                    currency: sourceMetadata[source].currency,
                     maximumFractionDigits: 2,
                   }).format(Number(p.value))
                 : Number(p.value).toLocaleString(),
@@ -928,12 +930,14 @@ export default function App() {
             ? "Loading data"
             : isFallback
               ? "Offline sample data"
-              : cacheHit
-                ? "Cached data"
-                : "Live data"}
+              : source === "webdata"
+                ? "Scraped web snapshot"
+                : cacheHit
+                  ? "Cached data"
+                  : "Live data"}
           {dataUpdatedAt !== null && !loading && (
             <small className="provenance-time" title={isFallback ? "Time the offline sample was loaded" : "Time the provider data was fetched"}>
-              {isFallback ? "Sample loaded" : "Updated"} {new Date(dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              {source === "webdata" ? "Last scraped" : isFallback ? "Sample loaded" : "Updated"} {new Date(dataUpdatedAt).toLocaleString()}
             </small>
           )}
         </div>
@@ -945,7 +949,7 @@ export default function App() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search a product or category"
+            placeholder={source === "webdata" ? "Search a book title or category" : "Search a product or category"}
             aria-label="Search products"
           />
           <button type="submit">Search</button>
@@ -961,6 +965,11 @@ export default function App() {
                 className={source === key ? "active" : ""}
                 onClick={() => {
                   setSource(key);
+                  if (key === "webdata") {
+                    setSearch("");
+                    setSubmitted("");
+                  }
+                  setWebDataMeta(null);
                   setCategory("All categories");
                   setTag("All tags");
                 }}
@@ -1147,14 +1156,28 @@ export default function App() {
             }
           >
             {loading
-              ? "Requesting live data…"
-              : cacheHit
-                ? "Cache hit"
-                : "Live response"}
+              ? source === "webdata" ? "Loading web dataset…" : "Requesting live data…"
+              : source === "webdata" ? "Scraped dataset loaded"
+                : cacheHit ? "Cache hit" : "Live response"}
           </span>
 
           {latency !== null && <span>{latency} ms</span>}
         </div>
+
+        {source === "webdata" && (
+          <div className="response-meta webdata-provenance" aria-live="polite">
+            <span>
+              Source: <a href={webDataMeta?.source ?? "https://books.toscrape.com/"} target="_blank" rel="noreferrer">Books to Scrape</a>
+            </span>
+            <span>
+              {loading
+                ? "Loading source metadata…"
+                : webDataMeta
+                  ? `Last scraped: ${new Date(webDataMeta.scrapedAt).toLocaleString()}`
+                  : "Scrape metadata is unavailable"}
+            </span>
+          </div>
+        )}
 
         {error && (
           <div className="notice">
@@ -1189,7 +1212,8 @@ export default function App() {
                   : source === "openfood"
                     ? metrics.medianPrice.toLocaleString()
                     : sourceMetadata[source].currency === "USD" ||
-                        sourceMetadata[source].currency === "BRL"
+                        sourceMetadata[source].currency === "BRL" ||
+                        sourceMetadata[source].currency === "GBP"
                       ? new Intl.NumberFormat(undefined, {
                           style: "currency",
                           currency: sourceMetadata[source].currency,
@@ -1217,7 +1241,7 @@ export default function App() {
           </div>
           {comparisonError && <p className="comparison-message" role="status">{comparisonError}</p>}
           {comparisonProducts === null ? (
-            <p className="comparison-empty">Run a comparison to fetch the current query across all eight providers. Failed providers are excluded, not replaced with sample data.</p>
+            <p className="comparison-empty">Run a comparison to fetch the current query across the eight live API providers. The scraped web snapshot is excluded. Failed providers are excluded, not replaced with sample data.</p>
           ) : (
             <>
               <div className="comparison-summary">
@@ -1259,7 +1283,7 @@ export default function App() {
               <Icon name="grid" />
             </div>
             <div>
-              <p>Matching products</p>
+              <p>{source === "webdata" ? "Matching books" : "Matching products"}</p>
               <strong>{loading ? "—" : metrics.count}</strong>
               <small>from selected source</small>
             </div>
@@ -1279,7 +1303,8 @@ export default function App() {
                     : source === "openfood"
                       ? metrics.price.toLocaleString()
                       : sourceMetadata[source].currency === "USD" ||
-                          sourceMetadata[source].currency === "BRL"
+                          sourceMetadata[source].currency === "BRL" ||
+                          sourceMetadata[source].currency === "GBP"
                         ? new Intl.NumberFormat(undefined, {
                             style: "currency",
                             currency: sourceMetadata[source].currency,
@@ -1340,7 +1365,7 @@ export default function App() {
                     ? "Average market capitalization (USD)"
                     : source === "mercadolibre"
                       ? "Sales count"
-                      : "Review volume"}
+                      : source === "webdata" ? "Books in stock" : "Review volume"}
               </p>
               <strong>
                 {loading
@@ -1349,9 +1374,11 @@ export default function App() {
                     ? metrics.marketCap === null
                       ? "—"
                       : money(metrics.marketCap)
-                    : metrics.reviews.toLocaleString()}
+                    : source === "webdata"
+                      ? metrics.stock.toLocaleString()
+                      : metrics.reviews.toLocaleString()}
               </strong>
-              <small>total signals</small>
+              <small>{source === "webdata" ? "records marked in stock" : "total signals"}</small>
             </div>
           </article>
         </section>
@@ -1448,7 +1475,7 @@ export default function App() {
                         ? "Nutri-Score grade"
                         : "Rating"}
                     </th>
-                    <th>Signals</th>
+                    <th>{source === "webdata" ? "Availability" : "Signals"}</th>
                   </tr>
                 </thead>
 
@@ -1520,12 +1547,9 @@ export default function App() {
                             </span>
                           </td>
                           <td>
-                            {(
-                              p.reviews ??
-                              p.ratingCount ??
-                              p.salesCount ??
-                              p.scanCount
-                            )?.toLocaleString() ?? "—"}
+                            {source === "webdata"
+                              ? p.stock === 1 ? "In stock" : "Out of stock"
+                              : (p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount)?.toLocaleString() ?? "—"}
                           </td>
                         </tr>
                       ))
