@@ -41,7 +41,7 @@ export const ComparisonRecordSchema = z.object({
   measurements: z.array(measurementSchema).max(12),
   rating: z.number().finite().nullable(),
   stock: z.number().finite().nonnegative().nullable(),
-  sourceUrl: z.string().url().nullable(),
+  sourceUrl: z.string().max(2048).nullable(),
 }).strict();
 
 export const SavedComparisonScenarioSchema = z.object({
@@ -143,13 +143,13 @@ export function createSavedComparisonScenario(
     if (!product.source || product.source === "webdata") return [];
     return [{
       id: product.id,
-      name: product.name,
-      category: product.category,
+      name: product.name.slice(0, 300),
+      category: product.category.slice(0, 160),
       source: product.source,
       measurements: product.measurements ?? [],
       rating: product.rating,
       stock: product.stock,
-      sourceUrl: product.sourceUrl ?? null,
+      sourceUrl: product.sourceUrl ? product.sourceUrl.slice(0, 2048) : null,
     }];
   });
 
