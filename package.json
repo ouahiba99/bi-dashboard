@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "scraper:install": "npm --prefix scraper install --no-audit --no-fund --ignore-scripts --package-lock=false",
     "scrape": "npm run scraper:install && npm --prefix scraper run scrape",
+    "archive:history": "node --experimental-strip-types scraper/archiveHistory.ts",
     "test": "npm run scraper:install && node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {

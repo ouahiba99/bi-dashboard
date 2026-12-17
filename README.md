@@ -30,16 +30,22 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - IQR-based outlier flags (1.5×IQR) are advisory and never remove or rewrite source records.
 - Failed providers are excluded from comparison results; offline sample records are not mixed into live comparisons.
 - CSV exports include data-quality flags, comparability group metadata, and outlier status/direction.
+- Save up to ten named comparison snapshots locally in the browser and reload them without implying a fresh provider query.
+- Save reusable benchmark reports that preserve the original records, query, providers, coverage, benchmark groups, outlier flags, and methodology; export reports as JSON, CSV, or Markdown.
 - Rating averages are not combined across providers because rating scales and semantics are not guaranteed to match.
-- No historical trend is fabricated from current snapshots; trend analysis requires timestamped observations over time.
+- Daily book snapshots retain median GBP prices and in-stock rates by category for up to 90 calendar days; trend charts show only observed dates and never interpolate missing observations.
 
-### Scheduled Web Scraping
+### Scheduled Web Scraping & Historical Trends
 - Node.js and TypeScript scraper in `scraper/`, using Cheerio and one adapter module per website.
 - First adapter: Books to Scrape, crawled category by category with title, category, GBP price, 1–5 star rating, and yes/no stock status.
 - Checks `robots.txt` before crawling, stops when policy cannot be verified, honors applicable crawl-delay values, and sends no more than one request per second.
 - Scraping runs only in GitHub Actions; the static frontend reads the generated `public/data/books.json` file and never scrapes a third-party site.
 - Zod validates the complete dataset before an atomic file replacement. Empty or invalid results fail the workflow and leave the previous committed dataset available for the live Pages build.
-- The parser tests use a saved HTML fixture and make no network requests.
+- A separate `data-history` branch stores compact daily aggregates, keeping history independent from application source commits.
+- The dashboard charts median GBP price and stock availability for the full catalog or an individual category, with 7-, 30-, and 90-day windows; the historical section is shown only when Web data is selected.
+- Historical KPI cards show changes against the previous available observation, and the selected category/window can be exported as UTF-8 CSV.
+- Re-running a scrape replaces that UTC day's point rather than creating duplicate dates; history is capped at 90 calendar days.
+- The parser and trend-aggregation tests are offline and make no network requests.
 
 ### Data Quality & Governance
 - Zod runtime validation.
@@ -76,6 +82,9 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Optimized DummyJSON thumbnails fall back to their original image URL if the image optimization service fails.
 
 ### User Experience
+- Shareable dashboard views: source, applied search, category, tag, sort order, minimum rating, and result limit are encoded in a validated URL query string and restored when a link is opened.
+- Saved comparison snapshots and benchmark reports are kept in browser-local storage (up to ten of each); exported JSON reports are portable across browsers and devices.
+- Copy view link action for sharing reproducible catalog explorations without account storage or server-side state.
 - Responsive desktop and mobile layouts.
 - Configurable filters and result limits.
 - Normalized category and tag labels.
@@ -362,7 +371,8 @@ The dashboard uses a lightweight request-management strategy to improve performa
 2. The application generates a cache key based on the source and request parameters.
 3. If a valid cached response exists, it is reused.
 4. Otherwise, the selected API adapter performs a timeout-protected request.
-5. Successful responses are normalized, validated, and cached with their fetch timestamp.\n6. The interface identifies whether displayed records are live, cached, or offline sample data and shows when they were fetched or loaded.
+5. Successful responses are normalized, validated, and cached with their fetch timestamp.
+6. The interface identifies whether displayed records are live, cached, or offline sample data and shows when they were fetched or loaded.
 7. Client-side filtering and sorting operate on normalized records.
 8. KPI calculations and visualizations update using the filtered dataset.
 9. If an API request fails, source-specific offline sample data is displayed with an explicit sample-data label, load time, explanatory status notice, and retry option.
@@ -381,6 +391,7 @@ The dashboard uses a lightweight request-management strategy to improve performa
 | Reset | Restore default dashboard filters |
 | Refresh | Retry the current live request |
 | Export CSV | Download the currently visible filtered dataset |
+| Copy view link | Copy a URL that restores the current source, applied query, and filters |
 
 ## API Considerations
 
@@ -405,6 +416,7 @@ API-specific filtering capabilities vary depending on the source. Some operation
 | `npm run preview` | Preview the production build |
 | `npm run scraper:install` | Install the isolated scraper dependencies |
 | `npm run scrape` | Crawl permitted Books to Scrape categories and atomically refresh `public/data/books.json` |
+| `npm run archive:history` | Aggregate the current scrape into the validated daily history index |
 
 ---
 
@@ -415,8 +427,8 @@ API-specific filtering capabilities vary depending on the source. Some operation
 The project is configured for GitHub Pages deployment from the `main` branch through GitHub Actions.
 
 - Public URL: https://ouahiba99.github.io/bi-dashboard/
-- The deployment workflow runs the test suite, builds the app with the project-site base path, uploads the `dist/` artifact, and deploys it to Pages.
-- Every push to `main` triggers a deployment; deployments can also be started manually from the Actions tab.
+- The deployment workflow runs tests, scrapes the permitted source, restores and updates the separate 90-day history archive on scheduled/manual runs, builds with the project-site base path, uploads the `dist/` artifact, and deploys it to Pages.
+- Every push to `main` triggers a deployment; a daily schedule refreshes the scraped data and historical archive, and deployments can also be started manually from the Actions tab.
 - Pull requests do not deploy to the public site.
 
 To enable or verify Pages, open **Settings → Pages** in the repository and ensure **Source** is set to **GitHub Actions**. The workflow also requests Pages enablement through the official configure-pages action. The first deployment may take a few minutes to become available.
