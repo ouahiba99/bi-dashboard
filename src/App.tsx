@@ -25,6 +25,7 @@ import {
   detectMeasurementOutliers,
   getDataQualityFlags,
 } from "./engine/advancedAnalytics";
+import { HistoricalTrends } from "./components/HistoricalTrends";
 
 const EChart = lazy(() =>
   import("./components/EChart").then(({ EChart }) => ({
@@ -1276,6 +1277,8 @@ export default function App() {
             </>
           )}
         </section>
+
+        <HistoricalTrends />
 
         <section className="kpis">
           <article>
