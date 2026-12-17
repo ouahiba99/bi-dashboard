@@ -40,7 +40,8 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Scraping runs only in GitHub Actions; the static frontend reads the generated `public/data/books.json` file and never scrapes a third-party site.
 - Zod validates the complete dataset before an atomic file replacement. Empty or invalid results fail the workflow and leave the previous committed dataset available for the live Pages build.
 - A separate `data-history` branch stores compact daily aggregates, keeping history independent from application source commits.
-- The dashboard charts median GBP price and stock availability for the full catalog or an individual category, with 7-, 30-, and 90-day windows.
+- The dashboard charts median GBP price and stock availability for the full catalog or an individual category, with 7-, 30-, and 90-day windows; the historical section is shown only when Web data is selected.
+- Historical KPI cards show changes against the previous available observation, and the selected category/window can be exported as UTF-8 CSV.
 - Re-running a scrape replaces that UTC day's point rather than creating duplicate dates; history is capped at 90 calendar days.
 - The parser and trend-aggregation tests are offline and make no network requests.
 

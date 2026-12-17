@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { BookHistoryIndexSchema, type BookHistorySnapshot } from "../domain/bookHistory.ts";
+import { serializeBookHistoryCsv } from "../domain/bookHistoryExport.ts";
 
 const EChart = lazy(() =>
   import("./EChart").then(({ EChart }) => ({ default: EChart })),
@@ -89,6 +90,44 @@ export function HistoricalTrends() {
   const latestCount = latest?.metrics?.bookCount ?? null;
   const latestMedian = latest?.metrics?.medianPriceGbp ?? null;
   const latestAvailability = latest?.metrics?.availabilityRate ?? null;
+  const previousMetrics = chartRows.length > 1 ? chartRows[chartRows.length - 2].metrics : null;
+  const priceChangePercent = latestMedian !== null &&
+    previousMetrics?.medianPriceGbp !== undefined &&
+    previousMetrics.medianPriceGbp !== null &&
+    previousMetrics.medianPriceGbp > 0
+    ? ((latestMedian - previousMetrics.medianPriceGbp) / previousMetrics.medianPriceGbp) * 100
+    : null;
+  const availabilityChangePoints = latestAvailability !== null &&
+    previousMetrics?.availabilityRate !== undefined &&
+    previousMetrics.availabilityRate !== null
+    ? latestAvailability - previousMetrics.availabilityRate
+    : null;
+
+  const exportRows = useMemo(
+    () => chartRows.flatMap((row) => row.metrics ? [{
+      date: row.date,
+      category,
+      bookCount: row.metrics.bookCount,
+      medianPriceGbp: row.metrics.medianPriceGbp,
+      availabilityRate: row.metrics.availabilityRate,
+    }] : []),
+    [chartRows, category],
+  );
+
+  function downloadHistoryCsv() {
+    const csv = serializeBookHistoryCsv(exportRows);
+    const url = URL.createObjectURL(
+      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const anchor = document.createElement("a");
+    const safeCategory = category.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "all-categories";
+    anchor.href = url;
+    anchor.download = `book-history-${safeCategory}-${range}d.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   const priceOption: EChartsOption = useMemo(() => ({
     animation: false,
@@ -132,21 +171,31 @@ export function HistoricalTrends() {
           <h2 id="history-title">Historical price & availability</h2>
           <small>Daily Books to Scrape observations. Metrics are aggregated by category and shown in GBP.</small>
         </div>
-        <div className="history-controls">
-          <label>
-            Category
-            <select value={category} onChange={(event) => setCategory(event.target.value)}>
-              {categories.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </label>
-          <label>
-            Window
-            <select value={range} onChange={(event) => setRange(Number(event.target.value) as RangeDays)}>
-              <option value={7}>7 days</option>
-              <option value={30}>30 days</option>
-              <option value={90}>90 days</option>
-            </select>
-          </label>
+        <div className="history-actions">
+          <div className="history-controls">
+            <label>
+              Category
+              <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+            <label>
+              Window
+              <select value={range} onChange={(event) => setRange(Number(event.target.value) as RangeDays)}>
+                <option value={7}>7 days</option>
+                <option value={30}>30 days</option>
+                <option value={90}>90 days</option>
+              </select>
+            </label>
+          </div>
+          <button
+            type="button"
+            className="history-export"
+            onClick={downloadHistoryCsv}
+            disabled={loading || Boolean(error) || exportRows.length === 0}
+          >
+            Export CSV
+          </button>
         </div>
       </div>
 
@@ -161,6 +210,8 @@ export function HistoricalTrends() {
               <span><b>{latestCount?.toLocaleString() ?? "—"}</b> books in latest observation</span>
               <span><b>{latestMedian === null ? "—" : currency.format(latestMedian)}</b> latest median price</span>
               <span><b>{latestAvailability === null ? "—" : `${latestAvailability.toFixed(1)}%`}</b> latest availability</span>
+              <span><b>{priceChangePercent === null ? "—" : `${priceChangePercent > 0 ? "+" : ""}${priceChangePercent.toFixed(1)}%`}</b> median price change vs previous observation</span>
+              <span><b>{availabilityChangePoints === null ? "—" : `${availabilityChangePoints > 0 ? "+" : ""}${availabilityChangePoints.toFixed(1)} pp`}</b> availability change vs previous observation</span>
             </div>
           )}
 
