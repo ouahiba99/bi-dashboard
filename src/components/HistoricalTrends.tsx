@@ -117,7 +117,7 @@ export function HistoricalTrends() {
   function downloadHistoryCsv() {
     const csv = serializeBookHistoryCsv(exportRows);
     const url = URL.createObjectURL(
-      new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
     );
     const anchor = document.createElement("a");
     const safeCategory = category.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "all-categories";
