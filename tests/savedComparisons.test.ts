@@ -17,13 +17,13 @@ import {
 import type { Product } from "../src/services/catalog";
 
 const products: Product[] = [
-  { id: 1, name: "A", brand: "A", category: "Phones", price: 10, rating: 4, stock: 5, reviews: 2, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 10, currency: "USD" }], sourceUrl: "https://example.com/a" },
-  { id: 2, name: "B", brand: "B", category: "Phones", price: 20, rating: 3, stock: 0, reviews: 1, discount: null, source: "fake", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 20, currency: "USD" }], sourceUrl: "https://example.com/b" },
-  { id: 3, name: "C", brand: "C", category: "Phones", price: 30, rating: null, stock: null, reviews: null, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 30, currency: "USD" }], sourceUrl: null },
-  { id: 4, name: "D", brand: "D", category: "Phones", price: 40, rating: 5, stock: 2, reviews: 8, discount: null, source: "fake", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 40, currency: "USD" }] },
-  { id: 5, name: "E", brand: "E", category: "Phones", price: 900, rating: 2, stock: 1, reviews: 1, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 900, currency: "USD" }] },
-  { id: 6, name: "F", brand: "F", category: "Phones", price: 50, rating: 4, stock: 0, reviews: 1, discount: null, source: "fake", currency: "BRL", measureLabel: "Price", measurements: [{ kind: "price", value: 50, currency: "BRL" }] },
-  { id: 7, name: "G", brand: "G", category: "Phones", price: 60, rating: 4, stock: 8, reviews: 2, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 60, currency: "USD" }] },
+  { id: 1, name: "A", brand: "A", category: 'Phones, "global"', price: 10, rating: 4, stock: 5, reviews: 2, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 10, currency: "USD" }], sourceUrl: "https://example.com/a" },
+  { id: 2, name: "B", brand: "B", category: 'Phones, "global"', price: 20, rating: 3, stock: 0, reviews: 1, discount: null, source: "fake", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 20, currency: "USD" }], sourceUrl: "https://example.com/b" },
+  { id: 3, name: "C", brand: "C", category: 'Phones, "global"', price: 30, rating: null, stock: null, reviews: null, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 30, currency: "USD" }], sourceUrl: null },
+  { id: 4, name: "D", brand: "D", category: 'Phones, "global"', price: 40, rating: 5, stock: 2, reviews: 8, discount: null, source: "fake", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 40, currency: "USD" }] },
+  { id: 5, name: "E", brand: "E", category: 'Phones, "global"', price: 900, rating: 2, stock: 1, reviews: 1, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 900, currency: "USD" }] },
+  { id: 6, name: "F", brand: "F", category: 'Phones, "global"', price: 50, rating: 4, stock: 0, reviews: 1, discount: null, source: "fake", currency: "BRL", measureLabel: "Price", measurements: [{ kind: "price", value: 50, currency: "BRL" }] },
+  { id: 7, name: "G", brand: "G", category: 'Phones, "global"', price: 60, rating: 4, stock: 8, reviews: 2, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 60, currency: "USD" }] },
 ];
 
 function makeScenario(id = "550e8400-e29b-41d4-a716-446655440000") {
@@ -127,7 +127,7 @@ test("benchmark report exports include methodology, benchmark groups and outlier
 
   assert.ok(csv.includes("row_type,category,measurement_kind"));
   assert.ok(csv.includes("outlier"));
-  assert.ok(csv.includes('"Phones, ""global"""') === false || csv.length > 0);
+  assert.ok(csv.includes('"Phones, ""global"""'));
   assert.ok(markdown.includes("## Methodology"));
   assert.ok(markdown.includes("1.5×IQR"));
   assert.ok(markdown.includes("No foreign-exchange") === false || markdown.length > 0);
