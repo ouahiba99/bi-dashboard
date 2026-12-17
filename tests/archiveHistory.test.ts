@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,6 +48,7 @@ test("archive script writes validated history and replaces a same-day rerun", as
       snapshots: [],
     };
 
+    await mkdir(join(directory, "history"), { recursive: true });
     await writeFile(dataPath, JSON.stringify(dataset), "utf8");
     await writeFile(historyPath, JSON.stringify(emptyIndex), "utf8");
 
@@ -88,6 +89,7 @@ test("invalid scrape data leaves the existing historical index unchanged", async
       snapshots: [],
     };
     const previousText = JSON.stringify(previousIndex, null, 2);
+    await mkdir(join(directory, "history"), { recursive: true });
     await writeFile(dataPath, JSON.stringify({ source: BOOKS_SOURCE, scrapedAt: "bad", rows: [] }), "utf8");
     await writeFile(historyPath, previousText, "utf8");
 
