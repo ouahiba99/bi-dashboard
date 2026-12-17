@@ -26,6 +26,8 @@ import {
   getDataQualityFlags,
 } from "./engine/advancedAnalytics";
 import { HistoricalTrends } from "./components/HistoricalTrends";
+import { parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
+import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
 
 const EChart = lazy(() =>
   import("./components/EChart").then(({ EChart }) => ({
@@ -88,18 +90,6 @@ function Icon({ name }: { name: string }) {
     </svg>
   );
 }
-
-const defaultQuery: Record<Source, string> = {
-  dummy: "phone",
-  fake: "",
-  mercadolibre: "phone",
-  platzi: "",
-  openlibrary: "history",
-  openfood: "chocolate",
-  coingecko: "",
-  makeup: "",
-  webdata: "",
-};
 
 const primaryMeasure = (product: Product) =>
   product.measurements?.[0] ?? null;
@@ -203,17 +193,19 @@ function DeferredChart({
 }
 
 export default function App() {
-  const [source, setSource] = useState<Source>("dummy");
-  const [search, setSearch] = useState("phone");
-  const [submitted, setSubmitted] = useState("phone");
+  const [initialView] = useState(() => parseDashboardView(window.location.search));
+  const [source, setSource] = useState<Source>(initialView.source);
+  const [search, setSearch] = useState(initialView.query);
+  const [submitted, setSubmitted] = useState(initialView.query);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [category, setCategory] = useState("All categories");
-  const [tag, setTag] = useState("All tags");
-  const [sort, setSort] = useState("relevance");
-  const [limit, setLimit] = useState(30);
-  const [minRating, setMinRating] = useState(0);
+  const [category, setCategory] = useState(initialView.category);
+  const [tag, setTag] = useState(initialView.tag);
+  const [sort, setSort] = useState<DashboardSort>(initialView.sort);
+  const [limit, setLimit] = useState<DashboardLimit>(initialView.limit);
+  const [minRating, setMinRating] = useState<DashboardRatingFilter>(initialView.minRating);
+  const [shareStatus, setShareStatus] = useState("");
   const [retryKey, setRetryKey] = useState(0);
   const [latency, setLatency] = useState<number | null>(null);
   const [cacheHit, setCacheHit] = useState(false);
@@ -228,6 +220,22 @@ export default function App() {
   const [comparisonError, setComparisonError] = useState("");
 
   useEffect(() => subscribeProviderHealth(() => setProviderHealth(getProviderHealth())), []);
+
+  // Keep the current applied view bookmarkable and shareable without reloading the app.
+  useEffect(() => {
+    const query = serializeDashboardView({
+      source,
+      query: submitted,
+      category,
+      tag,
+      sort,
+      minRating,
+      limit,
+    });
+    const url = new URL(window.location.href);
+    url.search = query;
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [source, submitted, category, tag, sort, minRating, limit]);
 
   useEffect(() => {
     let active = true;
@@ -807,6 +815,27 @@ export default function App() {
     setSubmitted(search.trim() || (source === "webdata" ? "" : "phone"));
   }
 
+  async function copyDashboardLink() {
+    const query = serializeDashboardView({
+      source,
+      query: submitted,
+      category,
+      tag,
+      sort,
+      minRating,
+      limit,
+    });
+    const url = new URL(window.location.href);
+    url.search = query;
+
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setShareStatus("Share link copied.");
+    } catch {
+      setShareStatus("Clipboard access is unavailable. Copy the page URL from your browser.");
+    }
+  }
+
   async function compareAllProviders() {
     setComparisonLoading(true);
     setComparisonError("");
@@ -1060,7 +1089,7 @@ export default function App() {
 
           <label>
             Sort
-            <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            <select value={sort} onChange={(e) => setSort(e.target.value as DashboardSort)}>
               <option value="relevance">Relevance</option>
               <option value="price-low">
                 {sourceMetadata[source].measureLabel}: low to high
@@ -1095,7 +1124,7 @@ export default function App() {
                 source === "coingecko"
               }
               value={minRating}
-              onChange={(e) => setMinRating(Number(e.target.value))}
+              onChange={(e) => setMinRating(Number(e.target.value) as DashboardRatingFilter)}
             >
               <option value={0}>Any grade</option>
               <option value={3}>C or better</option>
@@ -1108,7 +1137,7 @@ export default function App() {
             Results
             <select
               value={limit}
-              onChange={(e) => setLimit(Number(e.target.value))}
+              onChange={(e) => setLimit(Number(e.target.value) as DashboardLimit)}
             >
               <option value={10}>10</option>
               <option value={30}>30</option>
@@ -1116,6 +1145,15 @@ export default function App() {
               <option value={100}>100</option>
             </select>
           </label>
+
+          <button
+            type="button"
+            className="share-view"
+            onClick={copyDashboardLink}
+            title="Copy a link that restores this source, search and filters"
+          >
+            Copy view link
+          </button>
 
           <button
             type="button"
@@ -1149,6 +1187,7 @@ export default function App() {
             ↻ Refresh
           </button>
         </section>
+        {shareStatus && <p className="share-status" role="status">{shareStatus}</p>}
 
         <div className="response-meta" aria-live="polite">
           <span
