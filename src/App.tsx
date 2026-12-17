@@ -220,6 +220,7 @@ export default function App() {
   const [comparisonProducts, setComparisonProducts] = useState<Product[] | null>(null);
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [comparisonError, setComparisonError] = useState("");
+  const skipComparisonReset = useRef(false);
 
   useEffect(() => subscribeProviderHealth(() => setProviderHealth(getProviderHealth())), []);
 
@@ -327,6 +328,10 @@ export default function App() {
   }, [source, submitted, category, tag, minRating, sort, tablePageSize, limit]);
 
   useEffect(() => {
+    if (skipComparisonReset.current) {
+      skipComparisonReset.current = false;
+      return;
+    }
     setComparisonProducts(null);
     setComparisonError("");
   }, [submitted, limit]);
@@ -1323,6 +1328,7 @@ export default function App() {
             limit={limit}
             loading={comparisonLoading}
             onLoad={(scenario: SavedComparisonScenario) => {
+              skipComparisonReset.current = true;
               setComparisonProducts(restoreSavedComparisonProducts(scenario));
               setSearch(scenario.query);
               setSubmitted(scenario.query);
