@@ -9,7 +9,7 @@ on:
     - cron: "23 3 * * *"
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -26,12 +26,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -43,21 +43,58 @@ jobs:
       - name: Scrape and validate Books to Scrape
         run: npm run scrape
 
+      - name: Restore historical archive
+        shell: bash
+        run: |
+          mkdir -p public/data/history
+          if git ls-remote --exit-code --heads origin data-history >/dev/null 2>&1; then
+            git fetch --no-tags origin refs/heads/data-history:refs/remotes/origin/data-history
+            if git cat-file -e refs/remotes/origin/data-history:public/data/history/index.json 2>/dev/null; then
+              git show refs/remotes/origin/data-history:public/data/history/index.json > public/data/history/index.json
+            fi
+          fi
+
+      - name: Archive daily price and availability metrics
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: npm run archive:history
+
+      - name: Persist historical archive
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          history_worktree="$RUNNER_TEMP/book-history"
+          if git show-ref --verify --quiet refs/remotes/origin/data-history; then
+            git worktree add --detach "$history_worktree" refs/remotes/origin/data-history
+          else
+            git worktree add --orphan -b data-history "$history_worktree"
+          fi
+          mkdir -p "$history_worktree/public/data/history"
+          cp public/data/history/index.json "$history_worktree/public/data/history/index.json"
+          git -C "$history_worktree" config user.name "github-actions[bot]"
+          git -C "$history_worktree" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$history_worktree" add -- public/data/history/index.json
+          if git -C "$history_worktree" diff --cached --quiet; then
+            echo "Historical metrics are already up to date."
+          else
+            git -C "$history_worktree" commit -m "chore: archive daily book metrics [skip ci]"
+            git -C "$history_worktree" push origin HEAD:refs/heads/data-history
+          fi
+
       - name: Build for GitHub Pages
         run: npm run build
         env:
           GITHUB_PAGES: "true"
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
         with:
           enablement: true
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1
