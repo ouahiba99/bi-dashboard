@@ -26,6 +26,8 @@ import {
   getDataQualityFlags,
 } from "./engine/advancedAnalytics";
 import { HistoricalTrends } from "./components/HistoricalTrends";
+import { SavedComparisonsPanel } from "./components/SavedComparisonsPanel";
+import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
 import { parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
 
@@ -836,15 +838,15 @@ export default function App() {
     }
   }
 
-  async function compareAllProviders() {
+  async function compareAllProviders(queryValue = submitted, limitValue = limit) {
     setComparisonLoading(true);
     setComparisonError("");
     const selectedSources = (Object.keys(sources) as Source[]).filter((provider) => provider !== "webdata");
     const results = await Promise.allSettled(selectedSources.map(async (provider) => {
-      const key = catalogCacheKey(provider, submitted, "All categories", limit);
+      const key = catalogCacheKey(provider, queryValue, "All categories", limitValue);
       const cached = catalogCache.get(key);
       if (cached) return cached;
-      const records = await fetchCatalog(provider, submitted, { category: "All categories", limit });
+      const records = await fetchCatalog(provider, queryValue, { category: "All categories", limit: limitValue });
       catalogCache.set(key, records, undefined, Date.now());
       return records;
     }));
@@ -1315,6 +1317,25 @@ export default function App() {
               )}
             </>
           )}
+          <SavedComparisonsPanel
+            products={comparisonProducts}
+            query={submitted}
+            limit={limit}
+            loading={comparisonLoading}
+            onLoad={(scenario: SavedComparisonScenario) => {
+              setComparisonProducts(restoreSavedComparisonProducts(scenario));
+              setSearch(scenario.query);
+              setSubmitted(scenario.query);
+              setLimit(scenario.limit);
+              setComparisonError("Loaded a saved snapshot. These records are historical and have not been refreshed.");
+            }}
+            onRun={(scenario: SavedComparisonScenario) => {
+              setSearch(scenario.query);
+              setSubmitted(scenario.query);
+              setLimit(scenario.limit);
+              void compareAllProviders(scenario.query, scenario.limit);
+            }}
+          />
         </section>
 
         {source === "webdata" && <HistoricalTrends />}
