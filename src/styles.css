@@ -263,3 +263,31 @@ th,
   .comparison-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .advanced-analytics-heading button { width: 100%; }
 }
+
+
+/* Daily book price and availability history */
+.history-panel { margin: 14px 0; border: 1px solid #e7ebf1; border-radius: 12px; padding: 16px; background: #fff; }
+.history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.history-heading p { margin: 0 0 4px; color: #667085; font-size: 11px; font-weight: 750; text-transform: uppercase; }
+.history-heading h2 { margin: 0 0 5px; color: #202939; font-size: 16px; }
+.history-heading small { display: block; max-width: 760px; color: #667085; font-size: 11px; line-height: 1.5; }
+.history-controls { display: flex; flex: 0 0 auto; gap: 8px; }
+.history-controls label { display: flex; flex-direction: column; gap: 5px; color: #596579; font-size: 11px; font-weight: 700; }
+.history-controls select { min-width: 110px; height: 36px; border: 1px solid #dde3ec; border-radius: 7px; padding: 0 8px; color: #344054; background: #fff; }
+.history-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.history-summary span { display: flex; flex-direction: column; gap: 3px; border: 1px solid #edf0f4; border-radius: 8px; padding: 9px; color: #667085; font-size: 11px; }
+.history-summary b { color: #202939; font-size: 16px; }
+.history-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.history-chart-grid article { min-width: 0; overflow: hidden; border: 1px solid #edf0f4; border-radius: 9px; padding: 10px; }
+.history-chart-grid h3 { margin: 2px 8px 0; color: #344054; font-size: 12px; }
+.history-message, .history-error, .history-footnote { margin: 13px 0 0; color: #596579; font-size: 12px; line-height: 1.5; }
+.history-error { color: #b42318; }
+.history-footnote { border-top: 1px solid #edf0f4; padding-top: 10px; }
+@media (max-width: 760px) {
+  .history-heading { flex-direction: column; }
+  .history-controls { width: 100%; }
+  .history-controls label { flex: 1; min-width: 0; }
+  .history-controls select { width: 100%; min-width: 0; }
+  .history-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-chart-grid { grid-template-columns: 1fr; }
+}
