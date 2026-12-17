@@ -1278,7 +1278,7 @@ export default function App() {
           )}
         </section>
 
-        <HistoricalTrends />
+        {source === "webdata" && <HistoricalTrends />}
 
         <section className="kpis">
           <article>
