@@ -23,6 +23,7 @@ const products: Product[] = [
   { id: 4, name: "D", brand: "D", category: "Phones", price: 40, rating: 5, stock: 2, reviews: 8, discount: null, source: "fake", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 40, currency: "USD" }] },
   { id: 5, name: "E", brand: "E", category: "Phones", price: 900, rating: 2, stock: 1, reviews: 1, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 900, currency: "USD" }] },
   { id: 6, name: "F", brand: "F", category: "Phones", price: 50, rating: 4, stock: 0, reviews: 1, discount: null, source: "fake", currency: "BRL", measureLabel: "Price", measurements: [{ kind: "price", value: 50, currency: "BRL" }] },
+  { id: 7, name: "G", brand: "G", category: "Phones", price: 60, rating: 4, stock: 8, reviews: 2, discount: null, source: "dummy", currency: "USD", measureLabel: "Price", measurements: [{ kind: "price", value: 60, currency: "USD" }] },
 ];
 
 function makeScenario(id = "550e8400-e29b-41d4-a716-446655440000") {
@@ -38,7 +39,7 @@ function makeScenario(id = "550e8400-e29b-41d4-a716-446655440000") {
 
 test("saved comparison snapshots retain only reproducible benchmark fields", () => {
   const scenario = makeScenario();
-  assert.equal(scenario.records.length, 6);
+  assert.equal(scenario.records.length, 7);
   assert.deepEqual(scenario.providers, ["dummy", "fake"]);
   assert.equal("brand" in scenario.records[0], false);
   assert.equal("image" in scenario.records[0], false);
@@ -58,9 +59,9 @@ test("benchmark reports preserve metadata, coverage, exact dimensions and outlie
   );
 
   assert.equal(report.providerCount, 2);
-  assert.equal(report.recordCount, 6);
-  assert.equal(report.ratingCoverageCount, 5);
-  assert.equal(report.availabilityCoverageCount, 5);
+  assert.equal(report.recordCount, 7);
+  assert.equal(report.ratingCoverageCount, 6);
+  assert.equal(report.availabilityCoverageCount, 6);
   assert.ok(report.benchmarks.some((group) => group.dimension === "USD"));
   assert.ok(report.benchmarks.some((group) => group.dimension === "BRL"));
   assert.ok(report.outliers.some((flag) => flag.value === 900));
