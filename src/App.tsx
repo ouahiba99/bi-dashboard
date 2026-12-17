@@ -1282,7 +1282,7 @@ export default function App() {
               <h2 id="advanced-analytics-title">Comparable benchmarks & outliers</h2>
               <small>Only matching categories, metric types, and exact currencies or units are grouped. No FX or unit conversion is applied.</small>
             </div>
-            <button type="button" onClick={compareAllProviders} disabled={comparisonLoading}>
+            <button type="button" onClick={() => void compareAllProviders()} disabled={comparisonLoading}>
               {comparisonLoading ? "Comparing providers…" : "Compare all providers"}
             </button>
           </div>
