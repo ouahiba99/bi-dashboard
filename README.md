@@ -80,6 +80,8 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Optimized DummyJSON thumbnails fall back to their original image URL if the image optimization service fails.
 
 ### User Experience
+- Shareable dashboard views: source, applied search, category, tag, sort order, minimum rating, and result limit are encoded in a validated URL query string and restored when a link is opened.
+- Copy view link action for sharing reproducible catalog explorations without account storage or server-side state.
 - Responsive desktop and mobile layouts.
 - Configurable filters and result limits.
 - Normalized category and tag labels.
@@ -386,6 +388,7 @@ The dashboard uses a lightweight request-management strategy to improve performa
 | Reset | Restore default dashboard filters |
 | Refresh | Retry the current live request |
 | Export CSV | Download the currently visible filtered dataset |
+| Copy view link | Copy a URL that restores the current source, applied query, and filters |
 
 ## API Considerations
 
