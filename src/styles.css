@@ -304,3 +304,33 @@ th,
 .filterbar .share-view:hover { border-color: #98a2b3; background: #f9fafb; }
 .filterbar .share-view:focus-visible { outline: 3px solid #84adff; outline-offset: 2px; }
 .share-status { margin: -2px 0 9px; color: #137a55; font-size: 12px; }
+
+
+/* Locally saved comparisons and portable benchmark reports */
+.comparison-library { margin-top: 14px; border-top: 1px solid #e7ebf1; padding-top: 14px; }
+.comparison-library-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.comparison-library-heading p { margin: 0 0 4px; color: #667085; font-size: 10px; font-weight: 750; text-transform: uppercase; }
+.comparison-library-heading h3 { margin: 0 0 5px; color: #202939; font-size: 14px; }
+.comparison-library-heading small { display: block; max-width: 680px; color: #667085; font-size: 11px; line-height: 1.5; }
+.comparison-library-heading > span { flex: 0 0 auto; color: #667085; font-size: 11px; }
+.comparison-library-save { display: flex; align-items: flex-end; gap: 8px; margin-top: 13px; }
+.comparison-library-save label, .comparison-library-block label { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 5px; color: #596579; font-size: 11px; font-weight: 700; }
+.comparison-library-save input, .comparison-library-block select { width: 100%; min-width: 0; height: 36px; border: 1px solid #dde3ec; border-radius: 7px; padding: 0 9px; color: #344054; background: #fff; font-size: 12px; }
+.comparison-library-save button, .comparison-library-actions button { min-height: 36px; border: 1px solid #2563eb; border-radius: 7px; padding: 0 11px; color: #fff; background: #2563eb; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.comparison-library-save button:disabled, .comparison-library-actions button:disabled { cursor: not-allowed; opacity: .5; }
+.comparison-library-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.comparison-library-block { min-width: 0; border: 1px solid #edf0f4; border-radius: 9px; padding: 11px; background: #fcfcfd; }
+.comparison-library-block h4 { margin: 0 0 9px; color: #344054; font-size: 12px; }
+.comparison-library-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.comparison-library-actions button { min-height: 30px; padding: 0 8px; font-size: 10px; }
+.comparison-library-actions .subtle-danger { border-color: #fecdca; color: #b42318; background: #fff; }
+.comparison-library-detail, .comparison-library-empty, .comparison-library-status, .comparison-library-footnote { margin: 8px 0 0; color: #667085; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.comparison-library-status { color: #137a55; }
+.comparison-library-footnote { border-top: 1px solid #edf0f4; padding-top: 8px; }
+@media (max-width: 760px) {
+  .comparison-library-heading { flex-direction: column; }
+  .comparison-library-save { align-items: stretch; flex-direction: column; }
+  .comparison-library-save button { width: 100%; }
+  .comparison-library-grid { grid-template-columns: 1fr; }
+  .comparison-library-actions button { flex: 1 1 auto; }
+}
