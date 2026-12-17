@@ -30,6 +30,8 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - IQR-based outlier flags (1.5×IQR) are advisory and never remove or rewrite source records.
 - Failed providers are excluded from comparison results; offline sample records are not mixed into live comparisons.
 - CSV exports include data-quality flags, comparability group metadata, and outlier status/direction.
+- Save up to ten named comparison snapshots locally in the browser and reload them without implying a fresh provider query.
+- Save reusable benchmark reports that preserve the original records, query, providers, coverage, benchmark groups, outlier flags, and methodology; export reports as JSON, CSV, or Markdown.
 - Rating averages are not combined across providers because rating scales and semantics are not guaranteed to match.
 - Daily book snapshots retain median GBP prices and in-stock rates by category for up to 90 calendar days; trend charts show only observed dates and never interpolate missing observations.
 
@@ -81,6 +83,7 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 
 ### User Experience
 - Shareable dashboard views: source, applied search, category, tag, sort order, minimum rating, and result limit are encoded in a validated URL query string and restored when a link is opened.
+- Saved comparison snapshots and benchmark reports are kept in browser-local storage (up to ten of each); exported JSON reports are portable across browsers and devices.
 - Copy view link action for sharing reproducible catalog explorations without account storage or server-side state.
 - Responsive desktop and mobile layouts.
 - Configurable filters and result limits.
