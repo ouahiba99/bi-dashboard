@@ -365,7 +365,8 @@ The dashboard uses a lightweight request-management strategy to improve performa
 2. The application generates a cache key based on the source and request parameters.
 3. If a valid cached response exists, it is reused.
 4. Otherwise, the selected API adapter performs a timeout-protected request.
-5. Successful responses are normalized, validated, and cached with their fetch timestamp.\n6. The interface identifies whether displayed records are live, cached, or offline sample data and shows when they were fetched or loaded.
+5. Successful responses are normalized, validated, and cached with their fetch timestamp.
+6. The interface identifies whether displayed records are live, cached, or offline sample data and shows when they were fetched or loaded.
 7. Client-side filtering and sorting operate on normalized records.
 8. KPI calculations and visualizations update using the filtered dataset.
 9. If an API request fails, source-specific offline sample data is displayed with an explicit sample-data label, load time, explanatory status notice, and retry option.
