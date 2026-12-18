@@ -27,6 +27,7 @@ import {
 } from "./engine/advancedAnalytics";
 import { HistoricalTrends } from "./components/HistoricalTrends";
 import { SavedComparisonsPanel } from "./components/SavedComparisonsPanel";
+import { DecisionBrief } from "./components/DecisionBrief";
 import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
 import { parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
@@ -418,11 +419,11 @@ export default function App() {
     }
 
     if (sort === "reviews") {
-      return [...filtered].sort(
-        (a, b) =>
-          (b.reviews ?? b.ratingCount ?? b.salesCount ?? b.scanCount ?? -1) -
-          (a.reviews ?? a.ratingCount ?? a.salesCount ?? a.scanCount ?? -1)
-      );
+      const activityCount = (product: Product) =>
+        source === "openfood" ? product.scanCount ?? -1
+          : source === "mercadolibre" ? product.salesCount ?? -1
+            : product.reviews ?? product.ratingCount ?? -1;
+      return [...filtered].sort((a, b) => activityCount(b) - activityCount(a));
     }
 
     if (sort === "quality") {
@@ -510,18 +511,16 @@ export default function App() {
 
     const price = average(measureValues);
 
-    const reviews = visibleProducts.reduce(
-      (sum, p) =>
-        sum + (p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount ?? 0),
-      0
-    );
+    const reviews = visibleProducts.reduce((sum, p) => sum + (p.reviews ?? 0), 0);
+    const sales = visibleProducts.reduce((sum, p) => sum + (p.salesCount ?? 0), 0);
+    const scans = visibleProducts.reduce((sum, p) => sum + (p.scanCount ?? 0), 0);
+    const inStockCount = visibleProducts.filter((p) => (p.stock ?? 0) > 0).length;
+    const sourceLinkCoverage = count
+      ? visibleProducts.filter((p) => Boolean(p.sourceUrl)).length / count * 100
+      : 0;
 
     const marketCap = average(visibleProducts.map((p) => p.marketCap));
 
-    const stock = visibleProducts.reduce(
-      (sum, p) => sum + (p.stock ?? 0),
-      0
-    );
 
     const sortedValues = measureValues
       .filter(
@@ -545,12 +544,6 @@ export default function App() {
         ) / count
       : 0;
 
-    const quality = count
-      ? visibleProducts.reduce(
-          (sum, p) => sum + (p.qualityScore ?? 0),
-          0
-        ) / count
-      : 0;
 
     const categoryCount = new Set(
       visibleProducts.map((p) => p.category)
@@ -563,10 +556,12 @@ export default function App() {
       price,
       medianPrice,
       reviews,
+      sales,
+      scans,
+      inStockCount,
+      sourceLinkCoverage,
       marketCap,
-      stock,
       completeness,
-      quality,
       categoryCount,
     };
   }, [visibleProducts]);
@@ -1054,9 +1049,9 @@ export default function App() {
       <div className="content">
         <div className="heading">
           <div>
-            <p>Marketplace intelligence</p>
+            <p>{sourceMetadata[source].healthLabel} intelligence</p>
             <h1>
-              {submitted[0]?.toUpperCase() + submitted.slice(1)} performance
+              {submitted.trim() ? `Results for “${submitted}”` : `${sourceMetadata[source].healthLabel} overview`}
             </h1>
           </div>
           <span className="source-badge">{sources[source].label}</span>
@@ -1116,7 +1111,7 @@ export default function App() {
                     ? "Most sold"
                     : "Most reviews / ratings"}
               </option>
-              <option value="quality">Highest quality</option>
+              <option value="quality">Most complete records</option>
             </select>
           </label>
 
@@ -1244,13 +1239,13 @@ export default function App() {
             </strong>
           </div>
           <div>
-            <span>Quality score</span>
+            <span>Source-link coverage</span>
             <strong>
-              {loading ? "—" : `${Math.round(metrics.quality)}%`}
+              {loading ? "—" : `${Math.round(metrics.sourceLinkCoverage)}%`}
             </strong>
           </div>
           <div>
-            <span>Median measure</span>
+            <span>Median {sourceMetadata[source].measureLabel.toLowerCase()}</span>
             <strong>
               {loading
                 ? "—"
@@ -1433,24 +1428,28 @@ export default function App() {
                   : source === "coingecko"
                     ? "Average market capitalization (USD)"
                     : source === "mercadolibre"
-                      ? "Sales count"
+                      ? "Reported sales"
                       : source === "webdata" ? "Books in stock" : "Review volume"}
               </p>
               <strong>
                 {loading
                   ? "—"
                   : source === "coingecko"
-                    ? metrics.marketCap === null
-                      ? "—"
-                      : money(metrics.marketCap)
-                    : source === "webdata"
-                      ? metrics.stock.toLocaleString()
-                      : metrics.reviews.toLocaleString()}
+                    ? metrics.marketCap === null ? "—" : money(metrics.marketCap)
+                    : source === "openfood"
+                      ? metrics.scans.toLocaleString()
+                      : source === "mercadolibre"
+                        ? metrics.sales.toLocaleString()
+                        : source === "webdata"
+                          ? metrics.inStockCount.toLocaleString()
+                          : metrics.reviews.toLocaleString()}
               </strong>
-              <small>{source === "webdata" ? "records marked in stock" : "total signals"}</small>
+              <small>{source === "webdata" ? "records with reported availability" : source === "openfood" ? "reported scans, not purchases" : source === "mercadolibre" ? "source-reported units sold" : source === "coingecko" ? "average across returned assets" : "source-reported reviews only"}</small>
             </div>
           </article>
         </section>
+
+        <DecisionBrief products={visibleProducts} source={source} loading={loading} />
 
         <section className="grid">
           <article className="panel price-panel">
