@@ -24,7 +24,7 @@ The dashboard is a multi-domain catalog intelligence workspace. It preserves pro
 
 ### Decision Support & Domain-aware Insights
 - A live decision brief recalculates from the current filtered sample and adapts to the selected data domain.
-- Retail insights report median listed prices by exact currency, observed sample ranges, provider-rating coverage and reported low-stock records.
+- Marketplace insights report median listed prices by exact currency, observed sample ranges, provider-rating coverage and low/zero unit inventory where the provider actually reports quantities; Books to Scrape is treated as a binary availability flag.
 - Open Food Facts separates Nutri-Score grade coverage, grade-A share and scan activity; scans are never labeled purchases.
 - Open Library reports publication-year coverage and median publication year instead of treating years as prices.
 - Crypto insights separate reported market capitalization from trading volume and show concentration only within the returned asset sample.
