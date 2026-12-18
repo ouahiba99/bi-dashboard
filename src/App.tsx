@@ -549,12 +549,6 @@ export default function App() {
         ) / count
       : 0;
 
-    const quality = count
-      ? visibleProducts.reduce(
-          (sum, p) => sum + (p.qualityScore ?? 0),
-          0
-        ) / count
-      : 0;
 
     const categoryCount = new Set(
       visibleProducts.map((p) => p.category)
@@ -574,7 +568,6 @@ export default function App() {
       marketCap,
       stock,
       completeness,
-      quality,
       categoryCount,
     };
   }, [visibleProducts]);
@@ -1252,13 +1245,13 @@ export default function App() {
             </strong>
           </div>
           <div>
-            <span>Quality score</span>
+            <span>Source-link coverage</span>
             <strong>
-              {loading ? "—" : `${Math.round(metrics.quality)}%`}
+              {loading ? "—" : `${Math.round(metrics.sourceLinkCoverage)}%`}
             </strong>
           </div>
           <div>
-            <span>Median measure</span>
+            <span>Median {sourceMetadata[source].measureLabel.toLowerCase()}</span>
             <strong>
               {loading
                 ? "—"
