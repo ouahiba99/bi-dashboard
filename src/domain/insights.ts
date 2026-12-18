@@ -221,7 +221,7 @@ export function buildCatalogInsightBrief(
   }
 
   const headline = leadingCategory
-    ? `${leadingCategory[0]} is the largest category`
+    ? `Most represented category: ${leadingCategory[0]} (${leadingCategory[1]} records · ${percent(leadingCategory[1], count)} of sample)`
     : "Catalog overview";
   const context = `${count.toLocaleString()} records in the current filtered sample across ${categories.size} categories.`;
   const caveat = source === "coingecko"
