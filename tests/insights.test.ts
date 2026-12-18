@@ -51,3 +51,14 @@ testCase("inventory insights separate zero stock, low stock and missing inventor
   assert.equal(brief.cards.find((card) => card.label === "Low-stock records")?.value, "33%");
   assert.equal(brief.cards.find((card) => card.label === "Out-of-stock records")?.value, "33%");
 });
+
+testCase("scraped book stock is treated as a binary availability flag, not unit inventory", () => {
+  const brief = buildCatalogInsightBrief([
+    { id: 1, name: "Available", category: "Fiction", measurements: [{ kind: "price", value: 10, currency: "GBP" }], stock: 1 },
+    { id: 2, name: "Unavailable", category: "Fiction", measurements: [{ kind: "price", value: 12, currency: "GBP" }], stock: 0 },
+    { id: 3, name: "Unknown", category: "Fiction", measurements: [{ kind: "price", value: 14, currency: "GBP" }], stock: null },
+  ], "webdata");
+  assert.equal(brief.cards.find((card) => card.label === "Book availability")?.value, "50%");
+  assert.equal(brief.cards.some((card) => card.label === "Low-stock records"), false);
+  assert.equal(brief.cards.some((card) => card.label === "Out-of-stock records"), false);
+});
