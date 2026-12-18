@@ -40,3 +40,14 @@ testCase("crypto concentration is based on market cap and keeps volume separate"
   assert.equal(brief.cards.find((card) => card.label === "Largest asset share")?.value, "90%");
   assert.match(brief.caveat, /different things/);
 });
+
+testCase("inventory insights separate zero stock, low stock and missing inventory", () => {
+  const brief = buildCatalogInsightBrief([
+    { id: 1, name: "Out", category: "Phones", measurements: [{ kind: "price", value: 100, currency: "USD" }], stock: 0 },
+    { id: 2, name: "Low", category: "Phones", measurements: [{ kind: "price", value: 120, currency: "USD" }], stock: 3 },
+    { id: 3, name: "Healthy", category: "Phones", measurements: [{ kind: "price", value: 130, currency: "USD" }], stock: 40 },
+    { id: 4, name: "Unknown", category: "Phones", measurements: [{ kind: "price", value: 140, currency: "USD" }], stock: null },
+  ], "dummy");
+  assert.equal(brief.cards.find((card) => card.label === "Low-stock records")?.value, "33%");
+  assert.equal(brief.cards.find((card) => card.label === "Out-of-stock records")?.value, "33%");
+});
