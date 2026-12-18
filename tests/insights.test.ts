@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import testCase from "node:test";
+import { buildCatalogInsightBrief } from "../src/domain/insights.ts";
+
+testCase("price insights compare only like-currency price observations", () => {
+  const brief = buildCatalogInsightBrief([
+    { id: 1, name: "A", category: "phones", measurements: [{ kind: "price", value: 100, currency: "USD" }] },
+    { id: 2, name: "B", category: "phones", measurements: [{ kind: "price", value: 200, currency: "USD" }] },
+    { id: 3, name: "C", category: "phones", measurements: [{ kind: "price", value: 300, currency: "BRL" }] },
+  ], "dummy");
+  assert.equal(brief.cards.find((card) => card.label === "Median listed price")?.value, "$150.00");
+  assert.equal(brief.cards.find((card) => card.label === "Rating coverage")?.value, "0%");
+});
+
+testCase("Open Library uses publication year rather than treating it as price", () => {
+  const brief = buildCatalogInsightBrief([
+    { id: 1, name: "A", category: "Fiction", measurements: [{ kind: "publication_year", value: 1990 }] },
+    { id: 2, name: "B", category: "Fiction", measurements: [{ kind: "publication_year", value: 2010 }] },
+  ], "openlibrary");
+  assert.equal(brief.cards.find((card) => card.label === "Median publication year")?.value, "2000");
+  assert.equal(brief.cards.some((card) => card.label === "Median listed price"), false);
+});
+
+testCase("Open Food Facts distinguishes grade coverage from the grade-A share", () => {
+  const brief = buildCatalogInsightBrief([
+    { id: 1, name: "A", category: "Food", nutritionGrade: "a", scanCount: 12 },
+    { id: 2, name: "B", category: "Food", nutritionGrade: "c", scanCount: 8 },
+    { id: 3, name: "C", category: "Food", nutritionGrade: null },
+  ], "openfood");
+  assert.equal(brief.cards.find((card) => card.label === "Nutri-Score A share")?.value, "50%");
+  assert.equal(brief.cards.find((card) => card.label === "Grade coverage")?.value, "67%");
+});
+
+testCase("crypto concentration is based on market cap and keeps volume separate", () => {
+  const brief = buildCatalogInsightBrief([
+    { id: 1, name: "Asset A", category: "Layer 1", marketCap: 900, marketVolume: 40 },
+    { id: 2, name: "Asset B", category: "Layer 1", marketCap: 100, marketVolume: 60 },
+  ], "coingecko");
+  assert.equal(brief.cards.find((card) => card.label === "Largest asset share")?.value, "90%");
+  assert.match(brief.caveat, /different things/);
+});
