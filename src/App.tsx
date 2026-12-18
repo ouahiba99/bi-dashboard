@@ -420,11 +420,11 @@ export default function App() {
     }
 
     if (sort === "reviews") {
-      return [...filtered].sort(
-        (a, b) =>
-          (b.reviews ?? b.ratingCount ?? b.salesCount ?? b.scanCount ?? -1) -
-          (a.reviews ?? a.ratingCount ?? a.salesCount ?? a.scanCount ?? -1)
-      );
+      const activityCount = (product: Product) =>
+        source === "openfood" ? product.scanCount ?? -1
+          : source === "mercadolibre" ? product.salesCount ?? -1
+            : product.reviews ?? product.ratingCount ?? -1;
+      return [...filtered].sort((a, b) => activityCount(b) - activityCount(a));
     }
 
     if (sort === "quality") {
@@ -522,10 +522,6 @@ export default function App() {
 
     const marketCap = average(visibleProducts.map((p) => p.marketCap));
 
-    const stock = visibleProducts.reduce(
-      (sum, p) => sum + (p.stock ?? 0),
-      0
-    );
 
     const sortedValues = measureValues
       .filter(
@@ -566,7 +562,6 @@ export default function App() {
       inStockCount,
       sourceLinkCoverage,
       marketCap,
-      stock,
       completeness,
       categoryCount,
     };
