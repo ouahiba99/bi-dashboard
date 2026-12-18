@@ -25,7 +25,8 @@ Never average values across different currencies, units or measurement kinds. Do
 - **Median listed price:** median of returned `price` measurements within one exact currency group.
 - **Observed price range:** minimum and maximum in the returned sample, not a market-wide range.
 - **Rating coverage:** records with a provider-reported rating divided by returned records. Provider scales are provider-defined; cross-provider averages are prohibited.
-- **Low-stock records:** records with reported inventory from 1 through 5, divided only by records with a reported inventory value. This is descriptive, not a reorder recommendation.
+- **Low-stock records:** retail records with reported inventory from 1 through 5, divided only by records with a reported inventory value. Zero-stock records are shown separately. This is descriptive, not a reorder recommendation.
+- **Book availability:** Books to Scrape provides a binary in-stock flag, not a unit quantity. Report the share of known records marked available; never apply the 1–5 unit low-stock threshold to this source.
 - **Nutri-Score A share:** grade-A records divided by records with a reported grade; grade coverage is reported separately.
 - **Scan activity:** sum of source-reported scans; never labeled sales or purchases.
 - **Largest asset share:** largest reported market cap divided by the sum of reported market caps in the returned asset sample. It is not global crypto market share.
