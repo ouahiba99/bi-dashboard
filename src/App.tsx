@@ -1050,9 +1050,9 @@ export default function App() {
       <div className="content">
         <div className="heading">
           <div>
-            <p>Marketplace intelligence</p>
+            <p>{sourceMetadata[source].healthLabel} intelligence</p>
             <h1>
-              {submitted[0]?.toUpperCase() + submitted.slice(1)} performance
+              {submitted.trim() ? `Results for “${submitted}”` : `${sourceMetadata[source].healthLabel} overview`}
             </h1>
           </div>
           <span className="source-badge">{sources[source].label}</span>
