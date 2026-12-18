@@ -2,7 +2,7 @@
 
 A responsive React and TypeScript dashboard for exploring and comparing live marketplace, book, food, beauty, and cryptocurrency catalog data across eight public APIs plus a scheduled web-scraped book catalog.
 
-The dashboard provides a unified view of heterogeneous data sources through normalized product records, interactive analytics, data-quality metrics, configurable catalog exploration, and visible data provenance.
+The dashboard is a multi-domain catalog intelligence workspace. It preserves provider provenance and typed measurements, then produces source-aware summaries for retail listings, books, food products and crypto assets without pretending their metrics are interchangeable.
 
 ## Features
 
@@ -15,12 +15,22 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Paginated catalog results.
 
 ### Business Intelligence
-- KPI cards for matching records, average price, rating, and review activity.
+- Source-aware KPI cards for matching records, relevant measurements and provider-reported activity; scans, sales, reviews and inventory are not combined.
 - ECharts visualizations for value comparison, category distribution, and rating-score distribution.
 - Median-measure calculations and category-count analysis.
 - Product details table.
 - Source-aware measures, currencies, and units.
 - CSV export of the visible filtered dataset.
+
+### Decision Support & Domain-aware Insights
+- A live decision brief recalculates from the current filtered sample and adapts to the selected data domain.
+- Retail insights report median listed prices by exact currency, observed sample ranges, provider-rating coverage and reported low-stock records.
+- Open Food Facts separates Nutri-Score grade coverage, grade-A share and scan activity; scans are never labeled purchases.
+- Open Library reports publication-year coverage and median publication year instead of treating years as prices.
+- Crypto insights separate reported market capitalization from trading volume and show concentration only within the returned asset sample.
+- Every insight includes sample counts, denominators and interpretation caveats; missing values are not silently converted to zero.
+- Pure domain calculations live in `src/domain/insights.ts`, separately from React presentation in `src/components/DecisionBrief.tsx`.
+- The metric definitions, grain, provenance rules and interpretation guardrails are documented in [`docs/analytics-model.md`](docs/analytics-model.md).
 
 ### Advanced Analytics & Comparisons
 - Opt-in comparison fetch across all eight providers for the current search.
@@ -53,7 +63,7 @@ The dashboard provides a unified view of heterogeneous data sources through norm
 - Duplicate-record removal.
 - Governed cross-source identifiers.
 - Source provenance and metadata.
-- Data completeness and quality-score metrics.
+- Core-field completeness and source-link coverage are reported as separate coverage measures; completeness is not mislabeled as a validated quality score.
 - Relevance ranking and quality-based sorting.
 
 ### Performance & Reliability
@@ -119,7 +129,7 @@ The dashboard integrates eight public APIs and one scheduled static web dataset:
 | Makeup API | Beauty products | Search and product-type filtering |
 | Web data | Books to Scrape (daily snapshot) | Category, title, price, rating, and stock filtering |
 
-Provider-specific identifiers, categories, and attributes are normalized to provide consistent dashboard controls across different data domains.
+Provider-specific identifiers, categories, and attributes are normalized for shared navigation, while typed measurements and domain-specific analytics preserve the meaning of each data source. See the [analytics model](docs/analytics-model.md) for the grain, metric definitions and non-comparability rules.
 
 ## Getting Started
 
