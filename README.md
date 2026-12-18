@@ -64,7 +64,7 @@ The dashboard is a multi-domain catalog intelligence workspace. It preserves pro
 - Governed cross-source identifiers.
 - Source provenance and metadata.
 - Core-field completeness and source-link coverage are reported as separate coverage measures; completeness is not mislabeled as a validated quality score.
-- Relevance ranking and quality-based sorting.
+- Relevance ranking and sorting by core-field completeness.
 
 ### Performance & Reliability
 - Five-minute in-memory response caching.
