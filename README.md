@@ -125,8 +125,10 @@ Provider-specific identifiers, categories, and attributes are normalized to prov
 
 ### Requirements
 
-- Node.js 18 or newer
-- npm
+- Node.js 24 or newer (the scraper and test runner use Node.js type stripping).
+- npm 10 or newer.
+
+The repository includes an `.nvmrc` file. Run `nvm use` after cloning to select the supported Node.js version.
 
 ### Installation
 
