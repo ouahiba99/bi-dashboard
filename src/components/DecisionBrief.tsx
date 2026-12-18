@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { buildCatalogInsightBrief } from "../domain/insights";
-import type { Product, Source } from "../services/catalog";
+import { sources, type Product, type Source } from "../services/catalog";
 
 export function DecisionBrief({ products, source, loading }: { products: Product[]; source: Source; loading: boolean }) {
   const brief = useMemo(() => buildCatalogInsightBrief(products, source), [products, source]);
@@ -13,7 +13,7 @@ export function DecisionBrief({ products, source, loading }: { products: Product
           <h2 id="decision-brief-title">What the data is telling you</h2>
           <p className="decision-brief-context">{loading ? "Refreshing the current sample…" : brief.context}</p>
         </div>
-        <span className="brief-source">{source.replace(/([a-z])([A-Z])/g, "$1 $2")}</span>
+        <span className="brief-source">{sources[source].label}</span>
       </div>
       {loading ? (
         <div className="brief-skeleton" role="status">Updating the insight brief…</div>
