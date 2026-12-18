@@ -143,29 +143,32 @@ export function buildCatalogInsightBrief(
       const measure = record.measurements?.find((item) => item.kind === "price");
       return measure && "currency" in measure ? [{ value: measure.value, currency: measure.currency }] : [];
     });
-    const currencies = new Set(prices.map((item) => item.currency));
-    if (prices.length && currencies.size === 1) {
-      const currency = prices[0].currency;
-      const values = prices.map((item) => item.value);
-      const center = median(values)!;
-      const sorted = [...values].sort((a, b) => a - b);
-      cards.push({
-        label: "Median listed price",
-        value: formatCurrency(center, currency),
-        detail: `${prices.length} of ${count} records priced in ${currency}`,
-        tone: "neutral",
-      });
-      cards.push({
-        label: "Observed price range",
-        value: `${formatCurrency(sorted[0], currency)} – ${formatCurrency(sorted[sorted.length - 1], currency)}`,
-        detail: "Minimum to maximum in the returned sample; not a market-wide estimate.",
-        tone: "neutral",
-      });
+    const byCurrency = new Map<string, number[]>();
+    prices.forEach((item) => byCurrency.set(item.currency, [...(byCurrency.get(item.currency) ?? []), item.value]));
+    if (byCurrency.size) {
+      for (const [currency, values] of byCurrency) {
+        const center = median(values)!;
+        const sorted = [...values].sort((a, b) => a - b);
+        cards.push({
+          label: byCurrency.size > 1 ? `Median price · ${currency}` : "Median listed price",
+          value: formatCurrency(center, currency),
+          detail: `${values.length} of ${count} records priced in ${currency}; currencies are kept separate.`,
+          tone: "neutral",
+        });
+        if (byCurrency.size === 1) {
+          cards.push({
+            label: "Observed price range",
+            value: `${formatCurrency(sorted[0], currency)} – ${formatCurrency(sorted[sorted.length - 1], currency)}`,
+            detail: "Minimum to maximum in the returned sample; not a market-wide estimate.",
+            tone: "neutral",
+          });
+        }
+      }
     } else {
       cards.push({
         label: "Price coverage",
-        value: percent(prices.length, count),
-        detail: currencies.size > 1 ? "Multiple currencies are present; no combined price statistic is calculated." : "No comparable price measurement is available.",
+        value: "0%",
+        detail: "No comparable price measurement is available.",
         tone: "warning",
       });
     }
