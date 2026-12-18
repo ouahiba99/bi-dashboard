@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - "phase-*/**"
+      - "improve/**"
   workflow_dispatch:
 
 permissions:
