@@ -1112,7 +1112,7 @@ export default function App() {
                     ? "Most sold"
                     : "Most reviews / ratings"}
               </option>
-              <option value="quality">Highest quality</option>
+              <option value="quality">Most complete records</option>
             </select>
           </label>
 
