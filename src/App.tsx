@@ -28,7 +28,6 @@ import {
 import { HistoricalTrends } from "./components/HistoricalTrends";
 import { SavedComparisonsPanel } from "./components/SavedComparisonsPanel";
 import { DecisionBrief } from "./components/DecisionBrief";
-import "./experience.css";
 import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
 import { parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
