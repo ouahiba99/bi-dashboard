@@ -191,6 +191,13 @@ export function buildCatalogInsightBrief(
         detail: `${lowStock.length} of ${inventory.length} records with inventory show 1–5 units; ${count - inventory.length} have no inventory value`,
         tone: lowStock.length / inventory.length >= 0.2 ? "warning" : "neutral",
       });
+      const outOfStock = inventory.filter((record) => record.stock === 0);
+      cards.push({
+        label: "Out-of-stock records",
+        value: percent(outOfStock.length, inventory.length),
+        detail: `${outOfStock.length} records report zero inventory; ${count - inventory.length} records have no inventory value`,
+        tone: outOfStock.length ? "warning" : "positive",
+      });
     }
   }
 
