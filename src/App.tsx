@@ -1434,19 +1434,21 @@ export default function App() {
                   : source === "coingecko"
                     ? "Average market capitalization (USD)"
                     : source === "mercadolibre"
-                      ? "Sales count"
-                      : source === "mercadolibre" ? "Reported sales"\n                      : source === "webdata" ? "Books in stock" : "Review volume"}
+                      ? "Reported sales"
+                      : source === "webdata" ? "Books in stock" : "Review volume"}
               </p>
               <strong>
                 {loading
                   ? "—"
                   : source === "coingecko"
-                    ? metrics.marketCap === null
-                      ? "—"
-                      : money(metrics.marketCap)
-                    : source === "webdata"
-                      ? metrics.stock.toLocaleString()
-                      : metrics.reviews.toLocaleString()}
+                    ? metrics.marketCap === null ? "—" : money(metrics.marketCap)
+                    : source === "openfood"
+                      ? metrics.scans.toLocaleString()
+                      : source === "mercadolibre"
+                        ? metrics.sales.toLocaleString()
+                        : source === "webdata"
+                          ? metrics.inStockCount.toLocaleString()
+                          : metrics.reviews.toLocaleString()}
               </strong>
               <small>{source === "webdata" ? "records with reported availability" : source === "openfood" ? "reported scans, not purchases" : source === "mercadolibre" ? "source-reported units sold" : source === "coingecko" ? "average across returned assets" : "source-reported reviews only"}</small>
             </div>
