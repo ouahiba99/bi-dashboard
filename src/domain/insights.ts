@@ -183,8 +183,16 @@ export function buildCatalogInsightBrief(
     });
 
     const inventory = records.filter((record) => record.stock !== null && record.stock !== undefined && Number.isFinite(record.stock));
-    const lowStock = inventory.filter((record) => (record.stock ?? 0) > 0 && (record.stock ?? 0) <= 5);
-    if (inventory.length) {
+    if (source === "webdata") {
+      const available = inventory.filter((record) => (record.stock ?? 0) > 0).length;
+      cards.push({
+        label: "Book availability",
+        value: percent(available, inventory.length),
+        detail: `${available} of ${inventory.length} records have a positive availability flag; ${count - inventory.length} have no status`,
+        tone: inventory.length && available / inventory.length >= 0.8 ? "positive" : "neutral",
+      });
+    } else if (inventory.length) {
+      const lowStock = inventory.filter((record) => (record.stock ?? 0) > 0 && (record.stock ?? 0) <= 5);
       cards.push({
         label: "Low-stock records",
         value: percent(lowStock.length, inventory.length),
