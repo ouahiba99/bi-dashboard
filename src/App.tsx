@@ -27,6 +27,8 @@ import {
 } from "./engine/advancedAnalytics";
 import { HistoricalTrends } from "./components/HistoricalTrends";
 import { SavedComparisonsPanel } from "./components/SavedComparisonsPanel";
+import { DecisionBrief } from "./components/DecisionBrief";
+import "./experience.css";
 import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
 import { parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
@@ -510,11 +512,13 @@ export default function App() {
 
     const price = average(measureValues);
 
-    const reviews = visibleProducts.reduce(
-      (sum, p) =>
-        sum + (p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount ?? 0),
-      0
-    );
+    const reviews = visibleProducts.reduce((sum, p) => sum + (p.reviews ?? 0), 0);
+    const sales = visibleProducts.reduce((sum, p) => sum + (p.salesCount ?? 0), 0);
+    const scans = visibleProducts.reduce((sum, p) => sum + (p.scanCount ?? 0), 0);
+    const inStockCount = visibleProducts.filter((p) => (p.stock ?? 0) > 0).length;
+    const sourceLinkCoverage = count
+      ? visibleProducts.filter((p) => Boolean(p.sourceUrl)).length / count * 100
+      : 0;
 
     const marketCap = average(visibleProducts.map((p) => p.marketCap));
 
@@ -563,6 +567,10 @@ export default function App() {
       price,
       medianPrice,
       reviews,
+      sales,
+      scans,
+      inStockCount,
+      sourceLinkCoverage,
       marketCap,
       stock,
       completeness,
@@ -1434,7 +1442,7 @@ export default function App() {
                     ? "Average market capitalization (USD)"
                     : source === "mercadolibre"
                       ? "Sales count"
-                      : source === "webdata" ? "Books in stock" : "Review volume"}
+                      : source === "mercadolibre" ? "Reported sales"\n                      : source === "webdata" ? "Books in stock" : "Review volume"}
               </p>
               <strong>
                 {loading
@@ -1447,10 +1455,12 @@ export default function App() {
                       ? metrics.stock.toLocaleString()
                       : metrics.reviews.toLocaleString()}
               </strong>
-              <small>{source === "webdata" ? "records marked in stock" : "total signals"}</small>
+              <small>{source === "webdata" ? "records with reported availability" : source === "openfood" ? "reported scans, not purchases" : source === "mercadolibre" ? "source-reported units sold" : source === "coingecko" ? "average across returned assets" : "source-reported reviews only"}</small>
             </div>
           </article>
         </section>
+
+        <DecisionBrief products={visibleProducts} source={source} loading={loading} />
 
         <section className="grid">
           <article className="panel price-panel">
