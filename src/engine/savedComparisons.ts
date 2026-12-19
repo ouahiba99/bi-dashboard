@@ -34,7 +34,7 @@ const measurementSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const ComparisonRecordSchema = z.object({
-  id: z.number().finite().nonnegative(),
+  id: z.union([z.number().finite().nonnegative(), z.string().trim().min(1)]),
   name: z.string().trim().min(1).max(300),
   category: z.string().trim().min(1).max(160),
   source: comparisonSource,
