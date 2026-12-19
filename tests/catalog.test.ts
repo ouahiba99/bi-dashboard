@@ -393,3 +393,20 @@ test("provider health subscriptions notify consumers when metrics change", () =>
     unsubscribe();
   }
 });
+
+
+test("provider-native string identifiers survive normalization", () => {
+  const [coin] = normalizeCatalog("coingecko", [record({ id: "bitcoin", name: "Bitcoin" }) as never]);
+  const [book] = normalizeCatalog("openlibrary", [record({ id: "/works/OL123W", name: "A Book" }) as never]);
+  assert.equal(coin.id, "bitcoin");
+  assert.equal(book.id, "/works/OL123W");
+});
+
+test("separate provider records with the same title are not collapsed", () => {
+  const items = normalizeCatalog("openlibrary", [
+    record({ id: "/works/OL100W", name: "Collected Poems", brand: "A. Writer", category: "Poetry" }),
+    record({ id: "/works/OL200W", name: "Collected Poems", brand: "A. Writer", category: "Poetry" }),
+  ] as never);
+  assert.equal(items.length, 2);
+  assert.deepEqual(items.map((item) => item.id), ["/works/OL100W", "/works/OL200W"]);
+});

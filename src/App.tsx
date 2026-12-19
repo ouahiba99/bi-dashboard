@@ -1128,10 +1128,21 @@ export default function App() {
               value={minRating}
               onChange={(e) => setMinRating(Number(e.target.value) as DashboardRatingFilter)}
             >
-              <option value={0}>Any grade</option>
-              <option value={3}>C or better</option>
-              <option value={4}>B or better</option>
-              <option value={5}>A only</option>
+              {source === "openfood" ? (
+                <>
+                  <option value={0}>Any grade</option>
+                  <option value={3}>C or better</option>
+                  <option value={4}>B or better</option>
+                  <option value={5}>A only</option>
+                </>
+              ) : (
+                <>
+                  <option value={0}>Any rating</option>
+                  <option value={3}>3+ stars</option>
+                  <option value={4}>4+ stars</option>
+                  <option value={5}>5 stars</option>
+                </>
+              )}
             </select>
           </label>
 
