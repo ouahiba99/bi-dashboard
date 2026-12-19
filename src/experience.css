@@ -130,3 +130,28 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; }
 }
+
+
+/* Quality-pass refinements: clearer empty states, data labels and responsive controls. */
+.empty-state {
+  display: grid;
+  min-height: 170px;
+  place-items: center;
+  padding: 24px;
+  color: #75829a;
+  text-align: center;
+  line-height: 1.6;
+  background: #fafbfe;
+  border: 1px dashed #dce3ef;
+  border-radius: 11px;
+}
+.rating { white-space: nowrap; }
+.filterbar select:disabled { color: #98a2b3; background: #f2f4f7; cursor: not-allowed; }
+.provider-health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.provider-health-card { min-width: 0; }
+.provider-health-error { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .filterbar { grid-template-columns: 1fr; }
+  .source-options { max-width: 100%; }
+  .provider-health-grid { grid-template-columns: 1fr; }
+}

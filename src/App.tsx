@@ -29,8 +29,9 @@ import { HistoricalTrends } from "./components/HistoricalTrends";
 import { SavedComparisonsPanel } from "./components/SavedComparisonsPanel";
 import { DecisionBrief } from "./components/DecisionBrief";
 import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
-import { parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
+import { DEFAULT_QUERY_BY_SOURCE, parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
+import { getCatalogSignalLabel, getCatalogSignalValue, canSortByPrimaryMeasure } from "./domain/dashboardSemantics";
 
 const EChart = lazy(() =>
   import("./components/EChart").then(({ EChart }) => ({
@@ -384,7 +385,7 @@ export default function App() {
       );
     });
 
-    if (sort === "price-low") {
+    if (sort === "price-low" && canSortByPrimaryMeasure(products, source)) {
       return [...filtered].sort(
         (a, b) =>
           (primaryMeasure(a)?.value ?? Number.POSITIVE_INFINITY) -
@@ -392,7 +393,7 @@ export default function App() {
       );
     }
 
-    if (sort === "price-high") {
+    if (sort === "price-high" && canSortByPrimaryMeasure(products, source)) {
       return [...filtered].sort(
         (a, b) =>
           (primaryMeasure(b)?.value ?? Number.NEGATIVE_INFINITY) -
@@ -400,7 +401,7 @@ export default function App() {
       );
     }
 
-    if (sort === "rating") {
+    if (sort === "rating" && products.some((product) => source === "openfood" ? product.nutritionGrade !== null : product.rating !== null)) {
       const gradeRank = { e: 1, d: 2, c: 3, b: 4, a: 5 } as const;
 
       return [...filtered].sort(
@@ -418,11 +419,12 @@ export default function App() {
       );
     }
 
-    if (sort === "reviews") {
+    if (sort === "reviews" && products.some((product) => source === "openfood" ? product.scanCount !== null : source === "mercadolibre" ? product.salesCount !== null : source === "coingecko" ? product.marketVolume !== null : product.reviews !== null || product.ratingCount !== null)) {
       const activityCount = (product: Product) =>
         source === "openfood" ? product.scanCount ?? -1
           : source === "mercadolibre" ? product.salesCount ?? -1
-            : product.reviews ?? product.ratingCount ?? -1;
+            : source === "coingecko" ? product.marketVolume ?? -1
+              : product.reviews ?? product.ratingCount ?? -1;
       return [...filtered].sort((a, b) => activityCount(b) - activityCount(a));
     }
 
@@ -511,7 +513,8 @@ export default function App() {
 
     const price = average(measureValues);
 
-    const reviews = visibleProducts.reduce((sum, p) => sum + (p.reviews ?? 0), 0);
+    const reviewCount = visibleProducts.filter((p) => (p.reviews !== null && p.reviews !== undefined) || (p.ratingCount !== null && p.ratingCount !== undefined)).length;
+    const reviews = visibleProducts.reduce((sum, p) => sum + (p.reviews ?? p.ratingCount ?? 0), 0);
     const sales = visibleProducts.reduce((sum, p) => sum + (p.salesCount ?? 0), 0);
     const scans = visibleProducts.reduce((sum, p) => sum + (p.scanCount ?? 0), 0);
     const inStockCount = visibleProducts.filter((p) => (p.stock ?? 0) > 0).length;
@@ -556,6 +559,7 @@ export default function App() {
       price,
       medianPrice,
       reviews,
+      reviewCount,
       sales,
       scans,
       inStockCount,
@@ -565,6 +569,23 @@ export default function App() {
       categoryCount,
     };
   }, [visibleProducts]);
+
+  const hasRatingData = source === "openfood"
+    ? visibleProducts.some((product) => product.nutritionGrade !== null)
+    : visibleProducts.some((product) => product.rating !== null);
+
+  const aggregateMeasureUnit = primaryMeasure(visibleProducts.find((product) => primaryMeasure(product) !== null) ?? ({} as Product));
+  const formatAggregateMeasure = (value: number | null) => {
+    if (value === null) return "—";
+    if (source === "openfood" && aggregateMeasureUnit && "unit" in aggregateMeasureUnit && aggregateMeasureUnit.unit) {
+      return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${aggregateMeasureUnit.unit}`;
+    }
+    const currency = sourceMetadata[source].currency;
+    if (currency === "USD" || currency === "BRL" || currency === "GBP") {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+    }
+    return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  };
 
   const comparisonBenchmarks = useMemo(
     () => buildCategoryBenchmarks(comparisonProducts ?? []),
@@ -623,6 +644,9 @@ export default function App() {
       )
       .slice(0, 8);
   }, [visibleProducts]);
+
+  const topMeasure = topProducts[0] ? primaryMeasure(topProducts[0]) : null;
+  const topMeasureUnit = topMeasure && "unit" in topMeasure ? topMeasure.unit : null;
 
   const barOption: EChartsOption = {
     tooltip: {
@@ -814,7 +838,7 @@ export default function App() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setSubmitted(search.trim() || (source === "webdata" ? "" : "phone"));
+    setSubmitted(search.trim() || DEFAULT_QUERY_BY_SOURCE[source]);
   }
 
   async function copyDashboardLink() {
@@ -997,13 +1021,13 @@ export default function App() {
                 className={source === key ? "active" : ""}
                 onClick={() => {
                   setSource(key);
-                  if (key === "webdata") {
-                    setSearch("");
-                    setSubmitted("");
-                  }
+                  setSearch(DEFAULT_QUERY_BY_SOURCE[key]);
+                  setSubmitted(DEFAULT_QUERY_BY_SOURCE[key]);
                   setWebDataMeta(null);
                   setCategory("All categories");
                   setTag("All tags");
+                  setMinRating(0);
+                  setSort("relevance");
                 }}
                 title={sources[key].hint}
               >
@@ -1093,23 +1117,25 @@ export default function App() {
             Sort
             <select value={sort} onChange={(e) => setSort(e.target.value as DashboardSort)}>
               <option value="relevance">Relevance</option>
-              <option value="price-low">
+              <option value="price-low" disabled={!canSortByPrimaryMeasure(products, source)}>
                 {sourceMetadata[source].measureLabel}: low to high
               </option>
-              <option value="price-high">
+              <option value="price-high" disabled={!canSortByPrimaryMeasure(products, source)}>
                 {sourceMetadata[source].measureLabel}: high to low
               </option>
-              <option value="rating">
+              <option value="rating" disabled={!products.some((product) => source === "openfood" ? product.nutritionGrade !== null : product.rating !== null)}>
                 {source === "openfood"
                   ? "Highest Nutri-Score grade"
                   : "Highest rating"}
               </option>
-              <option value="reviews">
+              <option value="reviews" disabled={!products.some((product) => source === "openfood" ? product.scanCount !== null : source === "mercadolibre" ? product.salesCount !== null : source === "coingecko" ? product.marketVolume !== null : product.reviews !== null || product.ratingCount !== null)}>
                 {source === "openfood"
                   ? "Most scans"
                   : source === "mercadolibre"
                     ? "Most sold"
-                    : "Most reviews / ratings"}
+                    : source === "coingecko"
+                      ? "Highest 24h volume"
+                      : "Most reviews / ratings"}
               </option>
               <option value="quality">Most complete records</option>
             </select>
@@ -1120,11 +1146,7 @@ export default function App() {
               ? "Minimum Nutri-Score grade"
               : "Minimum rating"}
             <select
-              disabled={
-                source === "mercadolibre" ||
-                source === "platzi" ||
-                source === "coingecko"
-              }
+              disabled={!products.some((product) => source === "openfood" ? product.nutritionGrade !== null : product.rating !== null)}
               value={minRating}
               onChange={(e) => setMinRating(Number(e.target.value) as DashboardRatingFilter)}
             >
@@ -1210,8 +1232,9 @@ export default function App() {
           >
             {loading
               ? source === "webdata" ? "Loading web dataset…" : "Requesting live data…"
-              : source === "webdata" ? "Scraped dataset loaded"
-                : cacheHit ? "Cache hit" : "Live response"}
+              : isFallback ? "Offline sample data"
+                : source === "webdata" ? "Scraped dataset loaded"
+                  : cacheHit ? "Cached response" : "Live response"}
           </span>
 
           {latency !== null && <span>{latency} ms</span>}
@@ -1258,21 +1281,7 @@ export default function App() {
           <div>
             <span>Median {sourceMetadata[source].measureLabel.toLowerCase()}</span>
             <strong>
-              {loading
-                ? "—"
-                : metrics.medianPrice === null
-                  ? "—"
-                  : source === "openfood"
-                    ? metrics.medianPrice.toLocaleString()
-                    : sourceMetadata[source].currency === "USD" ||
-                        sourceMetadata[source].currency === "BRL" ||
-                        sourceMetadata[source].currency === "GBP"
-                      ? new Intl.NumberFormat(undefined, {
-                          style: "currency",
-                          currency: sourceMetadata[source].currency,
-                          maximumFractionDigits: 2,
-                        }).format(metrics.medianPrice)
-                      : metrics.medianPrice.toLocaleString()}
+              {loading ? "—" : formatAggregateMeasure(metrics.medianPrice)}
             </strong>
           </div>
           <div>
@@ -1371,21 +1380,7 @@ export default function App() {
             <div>
               <p>{sourceMetadata[source].measureLabel}</p>
               <strong>
-                {loading
-                  ? "—"
-                  : metrics.price === null
-                    ? "—"
-                    : source === "openfood"
-                      ? metrics.price.toLocaleString()
-                      : sourceMetadata[source].currency === "USD" ||
-                          sourceMetadata[source].currency === "BRL" ||
-                          sourceMetadata[source].currency === "GBP"
-                        ? new Intl.NumberFormat(undefined, {
-                            style: "currency",
-                            currency: sourceMetadata[source].currency,
-                            maximumFractionDigits: 2,
-                          }).format(metrics.price)
-                        : metrics.price.toLocaleString()}
+                {loading ? "—" : formatAggregateMeasure(metrics.price)}
               </strong>
               <small>average of the displayed measurement</small>
             </div>
@@ -1399,11 +1394,7 @@ export default function App() {
               <p>
                 {source === "openfood"
                   ? "Nutri-Score A products"
-                  : source === "coingecko" ||
-                      source === "platzi" ||
-                      source === "mercadolibre"
-                    ? "Rating unavailable"
-                    : "Average rating"}
+                  : metrics.rating === null ? "Rating unavailable" : "Average rating"}
               </p>
               <strong>
                 {loading
@@ -1419,10 +1410,8 @@ export default function App() {
               <small>
                 {source === "openfood"
                   ? "Products with source-reported grade A"
-                  : source === "coingecko" ||
-                      source === "platzi" ||
-                      source === "mercadolibre"
-                    ? "Not provided by this source"
+                  : metrics.rating === null
+                    ? "No ratings are reported in the current sample"
                     : "Source-provided customer rating"}
               </small>
             </div>
@@ -1440,7 +1429,7 @@ export default function App() {
                     ? "Average market capitalization (USD)"
                     : source === "mercadolibre"
                       ? "Reported sales"
-                      : source === "webdata" ? "Books in stock" : "Review volume"}
+                      : source === "webdata" ? "Books in stock" : metrics.reviewCount ? getCatalogSignalLabel(source) : "Activity data unavailable"}
               </p>
               <strong>
                 {loading
@@ -1453,9 +1442,9 @@ export default function App() {
                         ? metrics.sales.toLocaleString()
                         : source === "webdata"
                           ? metrics.inStockCount.toLocaleString()
-                          : metrics.reviews.toLocaleString()}
+                          : metrics.reviewCount ? metrics.reviews.toLocaleString() : "—"}
               </strong>
-              <small>{source === "webdata" ? "records with reported availability" : source === "openfood" ? "reported scans, not purchases" : source === "mercadolibre" ? "source-reported units sold" : source === "coingecko" ? "average across returned assets" : "source-reported reviews only"}</small>
+              <small>{source === "webdata" ? "records with reported availability" : source === "openfood" ? "reported scans, not purchases" : source === "mercadolibre" ? "source-reported units sold" : source === "coingecko" ? "average across returned assets" : source === "fake" || source === "openlibrary" ? "source-reported rating counts" : metrics.reviewCount ? "source-reported reviews or rating counts" : "This provider does not report review counts"}</small>
             </div>
           </article>
         </section>
@@ -1469,6 +1458,7 @@ export default function App() {
                 <p>Value comparison</p>
                 <h2>
                   Highest {sourceMetadata[source].measureLabel.toLowerCase()}
+                  {source === "openfood" && topMeasureUnit ? ` (${topMeasureUnit})` : ""}
                 </h2>
               </div>
               <span>{topProducts.length} items</span>
@@ -1479,6 +1469,8 @@ export default function App() {
                 <i />
                 Loading products…
               </div>
+            ) : topProducts.length === 0 ? (
+              <div className="empty-state" role="status">No comparable measurement values are available in this sample.</div>
             ) : (
               <DeferredChart
                 option={barOption}
@@ -1511,7 +1503,7 @@ export default function App() {
           <article className="panel rating-panel">
             <div className="panel-head">
               <div>
-                <p>Quality trend</p>
+                <p>{source === "openfood" ? "Nutrition profile" : "Provider-reported feedback"}</p>
                 <h2>
                   {source === "openfood"
                     ? "Nutri-Score grade distribution"
@@ -1525,10 +1517,16 @@ export default function App() {
                 <i />
                 Loading products…
               </div>
+            ) : !hasRatingData ? (
+              <div className="empty-state" role="status">
+                {source === "openfood"
+                  ? "No Nutri-Score grades are reported in this filtered sample."
+                  : "No provider-reported rating values are available in this filtered sample."}
+              </div>
             ) : (
               <DeferredChart
                 option={ratingOption}
-                label="Product rating trend"
+                label={source === "openfood" ? "Nutri-Score grade distribution" : "Rating distribution"}
               />
             )}
           </article>
@@ -1552,9 +1550,9 @@ export default function App() {
                     <th>
                       {source === "openfood"
                         ? "Nutri-Score grade"
-                        : "Rating"}
+                        : products.some((product) => product.rating !== null) ? "Rating" : "Rating (not reported)"}
                     </th>
-                    <th>{source === "webdata" ? "Availability" : "Signals"}</th>
+                    <th>{getCatalogSignalLabel(source)}</th>
                   </tr>
                 </thead>
 
@@ -1617,18 +1615,15 @@ export default function App() {
                           <td>{formatMeasure(p)}</td>
                           <td>
                             <span className="rating">
-                              ★{" "}
                               {source === "openfood"
                                 ? (p.nutritionGrade?.toUpperCase() ?? "—")
                                 : p.rating === null
                                   ? "—"
-                                  : p.rating.toFixed(1)}
+                                  : <>★ {p.rating.toFixed(1)}</>}
                             </span>
                           </td>
                           <td>
-                            {source === "webdata"
-                              ? p.stock === 1 ? "In stock" : "Out of stock"
-                              : (p.reviews ?? p.ratingCount ?? p.salesCount ?? p.scanCount)?.toLocaleString() ?? "—"}
+                            {getCatalogSignalValue(p, source)}
                           </td>
                         </tr>
                       ))

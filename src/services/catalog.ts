@@ -417,8 +417,12 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
 
 const adapters: Record<Source, (query: string, options: FetchOptions) => Promise<Product[]>> = {
   dummy: async (query, options) => {
-    const category = options.category !== "All categories" ? `/category/${encodeURIComponent(options.category)}` : "/search";
-    const params = category === "/search" ? `?q=${encodeURIComponent(query)}&limit=${options.limit}&sortBy=rating&order=desc` : `?limit=${options.limit}&sortBy=rating&order=desc`;
+    const category = options.category !== "All categories"
+      ? `/category/${encodeURIComponent(options.category)}`
+      : query.trim() ? "/search" : "";
+    const params = category === "/search"
+      ? `?q=${encodeURIComponent(query)}&limit=${options.limit}&sortBy=rating&order=desc`
+      : `?limit=${options.limit}&sortBy=rating&order=desc`;
     const data = await fetchJsonWithTimeout(`https://dummyjson.com/products${category}${params}`, options.signal);
     return (data.products ?? []).map((p: any) => ({ id: p.id, name: p.title, brand: p.brand || "Unbranded", category: p.category, tags: [...new Set([p.category, p.brand, ...(p.tags ?? [])].filter(Boolean).map((tag: string) => tag.toLowerCase()))], price: optionalNumber(p.price), rating: optionalNumber(p.rating), stock: optionalNumber(p.stock), reviews: Array.isArray(p.reviews) ? p.reviews.length : optionalNumber(p.reviews), discount: optionalNumber(p.discountPercentage), image: p.thumbnail, sourceUrl: `https://dummyjson.com/products/${p.id}` }));
   },
