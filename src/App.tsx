@@ -330,6 +330,14 @@ export default function App() {
   }, [source, submitted, category, tag, minRating, sort, tablePageSize, limit]);
 
   useEffect(() => {
+    if (loading || minRating === 0) return;
+    const hasRatingMetric = source === "openfood"
+      ? products.some((product) => product.nutritionGrade !== null)
+      : products.some((product) => product.rating !== null);
+    if (!hasRatingMetric) setMinRating(0);
+  }, [loading, minRating, products, source]);
+
+  useEffect(() => {
     if (skipComparisonReset.current) {
       skipComparisonReset.current = false;
       return;
