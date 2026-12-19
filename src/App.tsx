@@ -1005,8 +1005,8 @@ export default function App() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={source === "webdata" ? "Search a book title or category" : "Search a product or category"}
-            aria-label="Search products"
+            placeholder={source === "webdata" || source === "openlibrary" ? "Search books, authors, or subjects" : source === "coingecko" ? "Search a coin or token" : source === "openfood" ? "Search a food product or brand" : "Search a product or category"}
+            aria-label={source === "webdata" || source === "openlibrary" ? "Search books" : source === "coingecko" ? "Search crypto assets" : source === "openfood" ? "Search food products" : "Search products"}
           />
           <button type="submit">Search</button>
         </form>
@@ -1367,7 +1367,7 @@ export default function App() {
               <Icon name="grid" />
             </div>
             <div>
-              <p>{source === "webdata" ? "Matching books" : "Matching products"}</p>
+              <p>{source === "webdata" || source === "openlibrary" ? "Matching books" : source === "coingecko" ? "Matching assets" : source === "openfood" ? "Matching food products" : "Matching products"}</p>
               <strong>{loading ? "—" : metrics.count}</strong>
               <small>from selected source</small>
             </div>
@@ -1441,7 +1441,7 @@ export default function App() {
                           ? metrics.inStockCount.toLocaleString()
                           : metrics.reviewCount ? metrics.reviews.toLocaleString() : "—"}
               </strong>
-              <small>{source === "webdata" ? "records with reported availability" : source === "openfood" ? "reported scans, not purchases" : source === "mercadolibre" ? "source-reported units sold" : source === "coingecko" ? "average across returned assets" : source === "fake" || source === "openlibrary" ? "source-reported rating counts" : metrics.reviewCount ? "source-reported reviews or rating counts" : "This provider does not report review counts"}</small>
+              <small>{source === "webdata" ? "records marked in stock" : source === "openfood" ? "reported scans, not purchases" : source === "mercadolibre" ? "source-reported units sold" : source === "coingecko" ? "average across returned assets" : source === "fake" || source === "openlibrary" ? "source-reported rating counts" : metrics.reviewCount ? "source-reported reviews or rating counts" : "This provider does not report review counts"}</small>
             </div>
           </article>
         </section>
@@ -1532,7 +1532,7 @@ export default function App() {
             <div className="panel-head">
               <div>
                 <p>Catalog</p>
-                <h2>Product details</h2>
+                <h2>Catalog records</h2>
               </div>
               <span>{visibleProducts.length} records</span>
             </div>
@@ -1549,7 +1549,7 @@ export default function App() {
                         ? "Nutri-Score grade"
                         : products.some((product) => product.rating !== null) ? "Rating" : "Rating (not reported)"}
                     </th>
-                    <th>{getCatalogSignalLabel(source)}</th>
+                    <th>{getCatalogSignalLabel(source)}{visibleProducts.length > 0 && visibleProducts.every((product) => getCatalogSignalValue(product, source) === "—") ? " (not reported)" : ""}</th>
                   </tr>
                 </thead>
 
