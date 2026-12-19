@@ -838,7 +838,7 @@ export default function App() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setSubmitted(search.trim() || DEFAULT_QUERY_BY_SOURCE[source]);
+    setSubmitted(search.trim());
   }
 
   async function copyDashboardLink() {
@@ -1402,10 +1402,7 @@ export default function App() {
                   : source === "openfood"
                     ? metrics.gradeACount
                     : metrics.rating?.toFixed(1) ?? "—"}
-                {source !== "openfood" &&
-                  source !== "coingecko" &&
-                  source !== "platzi" &&
-                  source !== "mercadolibre" && <em>/5</em>}
+                {source !== "openfood" && metrics.rating !== null && <em>/5</em>}
               </strong>
               <small>
                 {source === "openfood"
