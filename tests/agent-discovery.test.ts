@@ -10,6 +10,7 @@ test("AI Catalog and ARD manifests expose the repository maintainer skill", () =
   assert.equal(ard.specVersion, "1.0");
   assert.deepEqual(catalog, ard);
   assert.equal(ard.entries.length, 1);
+  assert.match(ard.entries[0].identifier, /^urn:air:[a-zA-Z0-9.-]+(:[a-zA-Z0-9._-]+)+$/);
   assert.equal(ard.entries[0].type, "application/agent-skills+md");
   assert.equal(ard.entries[0].representativeQueries.length, 3);
   assert.match(ard.entries[0].url, /bi-dashboard-maintainer\/SKILL\.md$/);

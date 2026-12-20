@@ -6,13 +6,13 @@ BI Dashboard explores public retail, book, food, beauty, and cryptocurrency cata
 
 ## Start here
 
-- Repository: https://github.com/ouahiba99/bi-dashboard
-- Human and agent instructions: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/AGENTS.md
-- System design: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/system-design.md
-- Data contracts and provider capability matrix: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/data-contracts.md
-- Analytics definitions: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/analytics-model.md
-- Engineering roadmap: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/engineering-roadmap.md
-- Maintainer skill: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/skills/bi-dashboard-maintainer/SKILL.md
+- [Repository](https://github.com/ouahiba99/bi-dashboard)
+- [Human and agent instructions](https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/AGENTS.md)
+- [System design](https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/system-design.md)
+- [Data contracts and provider capability matrix](https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/data-contracts.md)
+- [Analytics definitions](https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/analytics-model.md)
+- [Engineering roadmap](https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/engineering-roadmap.md)
+- [Maintainer skill](https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/skills/bi-dashboard-maintainer/SKILL.md)
 
 ## Important code locations
 
