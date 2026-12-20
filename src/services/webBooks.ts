@@ -23,8 +23,9 @@ export async function fetchWebBooksDataset(signal?: AbortSignal) {
 }
 
 export function mapWebBooksRows(rows: BookRow[]): Product[] {
-  return rows.map((row, index) => ({
-    id: index + 1,
+  return rows.map((row) => ({
+    // Legacy snapshots lack product URLs; use stable content identity instead of row position.
+    id: row.productUrl ?? JSON.stringify([row.category.trim().toLowerCase(), row.title.trim().toLowerCase()]),
     name: row.title,
     brand: "Books to Scrape",
     category: row.category,
@@ -35,5 +36,6 @@ export function mapWebBooksRows(rows: BookRow[]): Product[] {
     reviews: null,
     discount: null,
     source: "webdata",
+    sourceUrl: row.productUrl ?? null,
   }));
 }

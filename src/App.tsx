@@ -31,7 +31,7 @@ import { DecisionBrief } from "./components/DecisionBrief";
 import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
 import { DEFAULT_QUERY_BY_SOURCE, parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
-import { getCatalogSignalLabel, getCatalogSignalValue, canSortByPrimaryMeasure } from "./domain/dashboardSemantics";
+import { getCatalogSignalLabel, getCatalogSignalValue, canSortByPrimaryMeasure, getActivitySortLabel, getRatingFilterLabel, getRatingSignalScore, getRatingSortLabel, hasActivitySignal, hasRatingSignal, getActivitySignalValue } from "./domain/dashboardSemantics";
 
 const EChart = lazy(() =>
   import("./components/EChart").then(({ EChart }) => ({
@@ -331,10 +331,7 @@ export default function App() {
 
   useEffect(() => {
     if (loading || minRating === 0) return;
-    const hasRatingMetric = source === "openfood"
-      ? products.some((product) => product.nutritionGrade !== null)
-      : products.some((product) => product.rating !== null);
-    if (!hasRatingMetric) setMinRating(0);
+    if (!hasRatingSignal(products, source)) setMinRating(0);
   }, [loading, minRating, products, source]);
 
   useEffect(() => {
@@ -376,14 +373,7 @@ export default function App() {
 
   const visibleProducts = useMemo(() => {
     const filtered = products.filter((p) => {
-      const gradeRank = { e: 1, d: 2, c: 3, b: 4, a: 5 } as const;
-
-      const score =
-        source === "openfood"
-          ? p.nutritionGrade
-            ? gradeRank[p.nutritionGrade]
-            : null
-          : p.rating;
+      const score = getRatingSignalScore(p, source);
 
       return (
         (category === "All categories" || p.category === category) &&
@@ -409,36 +399,21 @@ export default function App() {
       );
     }
 
-    if (sort === "rating" && products.some((product) => source === "openfood" ? product.nutritionGrade !== null : product.rating !== null)) {
-      const gradeRank = { e: 1, d: 2, c: 3, b: 4, a: 5 } as const;
-
+    if (sort === "rating" && hasRatingSignal(products, source)) {
       return [...filtered].sort(
-        (a, b) =>
-          (source === "openfood"
-            ? b.nutritionGrade
-              ? gradeRank[b.nutritionGrade]
-              : -1
-            : b.rating ?? -1) -
-          (source === "openfood"
-            ? a.nutritionGrade
-              ? gradeRank[a.nutritionGrade]
-              : -1
-            : a.rating ?? -1)
+        (a, b) => (getRatingSignalScore(b, source) ?? -1) - (getRatingSignalScore(a, source) ?? -1)
       );
     }
 
-    if (sort === "reviews" && products.some((product) => source === "openfood" ? product.scanCount !== null : source === "mercadolibre" ? product.salesCount !== null : source === "coingecko" ? product.marketVolume !== null : product.reviews !== null || product.ratingCount !== null)) {
-      const activityCount = (product: Product) =>
-        source === "openfood" ? product.scanCount ?? -1
-          : source === "mercadolibre" ? product.salesCount ?? -1
-            : source === "coingecko" ? product.marketVolume ?? -1
-              : product.reviews ?? product.ratingCount ?? -1;
-      return [...filtered].sort((a, b) => activityCount(b) - activityCount(a));
+    if (sort === "reviews" && hasActivitySignal(products, source)) {
+      return [...filtered].sort(
+        (a, b) => (getActivitySignalValue(b, source) ?? -1) - (getActivitySignalValue(a, source) ?? -1)
+      );
     }
 
-    if (sort === "quality") {
+    if (sort === "completeness") {
       return [...filtered].sort(
-        (a, b) => (b.qualityScore ?? 0) - (a.qualityScore ?? 0)
+        (a, b) => (b.completeness ?? 0) - (a.completeness ?? 0)
       );
     }
 
@@ -452,7 +427,7 @@ export default function App() {
       const haystack =
         `${name} ${p.brand} ${p.category} ${(p.tags ?? []).join(" ")}`.toLowerCase();
 
-      let score = (p.qualityScore ?? 0) * 0.02;
+      let score = (p.completeness ?? 0) * 0.02;
 
       if (terms.length === 0) return score;
 
@@ -469,7 +444,7 @@ export default function App() {
     return [...filtered].sort(
       (a, b) =>
         relevance(b) - relevance(a) ||
-        (b.qualityScore ?? 0) - (a.qualityScore ?? 0) ||
+        (b.completeness ?? 0) - (a.completeness ?? 0) ||
         (b.reviews ?? -1) - (a.reviews ?? -1)
     );
   }, [products, category, tag, minRating, sort, source, submitted]);
@@ -1131,30 +1106,20 @@ export default function App() {
               <option value="price-high" disabled={!canSortByPrimaryMeasure(products, source)}>
                 {sourceMetadata[source].measureLabel}: high to low
               </option>
-              <option value="rating" disabled={!products.some((product) => source === "openfood" ? product.nutritionGrade !== null : product.rating !== null)}>
-                {source === "openfood"
-                  ? "Highest Nutri-Score grade"
-                  : "Highest rating"}
+              <option value="rating" disabled={!hasRatingSignal(products, source)}>
+                {getRatingSortLabel(source)}
               </option>
-              <option value="reviews" disabled={!products.some((product) => source === "openfood" ? product.scanCount !== null : source === "mercadolibre" ? product.salesCount !== null : source === "coingecko" ? product.marketVolume !== null : product.reviews !== null || product.ratingCount !== null)}>
-                {source === "openfood"
-                  ? "Most scans"
-                  : source === "mercadolibre"
-                    ? "Most sold"
-                    : source === "coingecko"
-                      ? "Highest 24h volume"
-                      : "Most reviews / ratings"}
+              <option value="reviews" disabled={!hasActivitySignal(products, source)}>
+                {getActivitySortLabel(source)}
               </option>
-              <option value="quality">Most complete records</option>
+              <option value="completeness">Most complete records</option>
             </select>
           </label>
 
           <label>
-            {source === "openfood"
-              ? "Minimum Nutri-Score grade"
-              : "Minimum rating"}
+            {getRatingFilterLabel(source)}
             <select
-              disabled={!products.some((product) => source === "openfood" ? product.nutritionGrade !== null : product.rating !== null)}
+              disabled={!hasRatingSignal(products, source)}
               value={minRating}
               onChange={(e) => setMinRating(Number(e.target.value) as DashboardRatingFilter)}
             >

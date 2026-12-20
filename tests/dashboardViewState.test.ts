@@ -80,3 +80,9 @@ test("query parameter order is stable", () => {
     "?source=fake&q=coat&category=Clothing&tag=winter&sort=rating&minRating=3&limit=100",
   );
 });
+
+
+test("legacy quality sort links are migrated to completeness sorting", () => {
+  assert.equal(parseDashboardView("?sort=quality").sort, "completeness");
+  assert.equal(parseDashboardView("?sort=completeness").sort, "completeness");
+});

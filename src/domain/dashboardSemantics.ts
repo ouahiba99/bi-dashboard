@@ -1,4 +1,5 @@
-import type { Source, Product } from "../services/catalog";
+import type { Source } from "./catalog.ts";
+import type { Product } from "../services/catalog";
 
 const compact = (value: number) =>
   new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);

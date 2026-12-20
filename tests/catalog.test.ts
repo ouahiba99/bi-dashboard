@@ -155,7 +155,7 @@ test("offline fallback data passes through the same normalization pipeline", () 
     { kind: "price", value: 109.95, currency: "USD" },
   ]);
   assert.equal(typeof emptyQueryFallback[0].completeness, "number");
-  assert.equal(typeof emptyQueryFallback[0].qualityScore, "number");
+  assert.equal("qualityScore" in emptyQueryFallback[0], false);
 
   const unmatchedQueryFallback = getFallback("openlibrary", "no matching sample title");
   assert.ok(unmatchedQueryFallback.length > 0);
@@ -409,4 +409,20 @@ test("separate provider records with the same title are not collapsed", () => {
   ] as never);
   assert.equal(items.length, 2);
   assert.deepEqual(items.map((item) => item.id), ["/works/OL100W", "/works/OL200W"]);
+});
+
+
+test("cache keys are collision-safe when query and category contain separators", () => {
+  const first = catalogCacheKey("dummy", "a|b", "c", 10);
+  const second = catalogCacheKey("dummy", "a", "b|c", 10);
+  assert.notEqual(first, second);
+});
+
+test("numeric and string provider identifiers remain distinct", () => {
+  const items = normalizeCatalog("dummy", [
+    record({ id: 1, name: "Numeric ID" }),
+    record({ id: "1", name: "String ID" }),
+  ] as never);
+  assert.equal(items.length, 2);
+  assert.deepEqual(items.map((item) => item.id), [1, "1"]);
 });

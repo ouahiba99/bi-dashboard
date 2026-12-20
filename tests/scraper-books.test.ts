@@ -41,6 +41,7 @@ test("Books to Scrape parser extracts flat rows and pagination from saved HTML",
       price: 33.78,
       rating: 4,
       inStock: "yes",
+      productUrl: "https://books.toscrape.com/catalogue/the-republic_3/index.html",
     },
     {
       title: "The Prince",
@@ -48,6 +49,7 @@ test("Books to Scrape parser extracts flat rows and pagination from saved HTML",
       price: 56.78,
       rating: 2,
       inStock: "no",
+      productUrl: "https://books.toscrape.com/catalogue/the-prince_8/index.html",
     },
   ]);
   assert.equal(

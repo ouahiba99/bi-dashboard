@@ -67,8 +67,14 @@ export const booksToScrapeAdapter: ScraperAdapter<BookRow> = {
 
     cards.each((_index, element) => {
       const card = $(element);
-      const title = card.find("h3 a").attr("title")?.trim()
-        || card.find("h3 a").text().trim();
+      const productLink = card.find("h3 a[href]").first();
+      const productHref = productLink.attr("href");
+      if (!productHref) throw new Error(`Missing product URL for "${productLink.attr("title") ?? "unknown book"}"`);
+      const productUrl = new URL(productHref, pageUrl).toString();
+      if (new URL(productUrl).origin !== new URL(BOOKS_SOURCE).origin) {
+        throw new Error(`Product link leaves the source origin: ${productUrl}`);
+      }
+      const title = productLink.attr("title")?.trim() || productLink.text().trim();
       const priceText = card.find(".price_color").first().text().trim();
       const ratingClasses = card.find(".star-rating").attr("class");
       const availability = card.find(".availability").text().replace(/\s+/g, " ").trim().toLowerCase();
@@ -88,6 +94,7 @@ export const booksToScrapeAdapter: ScraperAdapter<BookRow> = {
         price: parsePrice(priceText),
         rating: parseRating(ratingClasses),
         inStock,
+        productUrl,
       });
 
       if (!parsed.success) {

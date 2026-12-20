@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-import type { Measurement } from "../domain/catalog";
+import type { Measurement, Source } from "../domain/catalog";
+export type { Source } from "../domain/catalog";
 import { fetchWebBooksDataset, mapWebBooksRows } from "./webBooks.ts";
-
-export type Source = "dummy" | "fake" | "mercadolibre" | "platzi" | "openlibrary" | "openfood" | "coingecko" | "makeup" | "webdata";
 
 export type Product = {
   /** Provider-native identifier; strings preserve IDs that are not numeric. */

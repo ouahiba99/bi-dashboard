@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import testCase from "node:test";
 import type { Product } from "../src/services/catalog.ts";
 import { fetchCatalog } from "../src/services/catalog.ts";
-import { canSortByPrimaryMeasure, getCatalogSignalLabel, getCatalogSignalValue } from "../src/domain/dashboardSemantics.ts";
+import { canSortByPrimaryMeasure, getActivitySortLabel, getCatalogSignalLabel, getCatalogSignalValue, getRatingSignalScore, hasActivitySignal, hasRatingSignal } from "../src/domain/dashboardSemantics.ts";
 
 const product = (overrides: Partial<Product> = {}): Product => ({
   id: "record-1", name: "Sample", brand: "Brand", category: "Food",
@@ -33,6 +33,24 @@ testCase("food package quantity sorting is blocked across incompatible units", (
   assert.equal(canSortByPrimaryMeasure([grams, anotherGrams], "openfood"), true);
   assert.equal(canSortByPrimaryMeasure([grams, kilograms], "openfood"), false);
   assert.equal(canSortByPrimaryMeasure([grams, missingUnit], "openfood"), false);
+});
+
+testCase("provider capability registry controls rating and activity availability", () => {
+  assert.equal(getRatingSignalScore(product({ rating: 4.5 }), "dummy"), 4.5);
+  assert.equal(getRatingSignalScore(product({ nutritionGrade: "b" }), "openfood"), 4);
+  assert.equal(getRatingSignalScore(product({ rating: 4.5 }), "coingecko"), null);
+  assert.equal(hasRatingSignal([product({ rating: null })], "coingecko"), false);
+  assert.equal(hasActivitySignal([product({ marketVolume: 100 })], "coingecko"), true);
+  assert.equal(getActivitySortLabel("coingecko"), "Highest 24h volume");
+  assert.equal(getActivitySortLabel("platzi"), "Activity unavailable");
+});
+
+testCase("primary-measure sorting checks the declared measurement and exact dimension", () => {
+  const grams = product({ measurements: [{ kind: "package_quantity", value: 500, unit: "g" }] });
+  const kilograms = product({ measurements: [{ kind: "package_quantity", value: 1, unit: "kg" }] });
+  const wrongKind = product({ measurements: [{ kind: "price", value: 1, currency: "USD" }] });
+  assert.equal(canSortByPrimaryMeasure([grams, kilograms], "openfood"), false);
+  assert.equal(canSortByPrimaryMeasure([wrongKind], "openfood"), false);
 });
 
 testCase("publication years and currency-denominated prices remain sortable", () => {

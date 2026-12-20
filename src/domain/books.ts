@@ -8,6 +8,11 @@ export const BookRowSchema = z.object({
   price: z.number().finite().nonnegative(),
   rating: z.number().int().min(1).max(5),
   inStock: z.enum(["yes", "no"]),
+  // Optional for compatibility with the committed pre-URL snapshot.
+  productUrl: z.string().url().refine((value) => {
+    try { return new URL(value).origin === new URL(BOOKS_SOURCE).origin; }
+    catch { return false; }
+  }).optional(),
 }).strict();
 
 export const BooksDatasetSchema = z.object({
