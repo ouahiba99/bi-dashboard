@@ -395,6 +395,30 @@ test("provider health subscriptions notify consumers when metrics change", () =>
 });
 
 
+
+test("Open Food Facts preserves complete barcode identifiers and drops records without them", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    products: [
+      { code: "001234567890", product_name: "Barcode one", brands: "Example", categories: "Food", product_quantity: "500 g" },
+      { code: "991234567890", product_name: "Barcode two", brands: "Example", categories: "Food", product_quantity: "500 g" },
+      { code: "00000000", product_name: "Zero barcode", brands: "Example", categories: "Food", product_quantity: "500 g" },
+      { product_name: "Missing barcode", brands: "Example", categories: "Food", product_quantity: "500 g" },
+    ],
+  }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+
+  try {
+    const records = await fetchCatalog("openfood", "barcode-identity-regression", {
+      category: "All categories",
+      limit: 10,
+    });
+    assert.deepEqual(records.map((record) => record.id), ["001234567890", "991234567890", "00000000"]);
+    assert.equal(new Set(records.map((record) => record.id)).size, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("provider-native string identifiers survive normalization", () => {
   const [coin] = normalizeCatalog("coingecko", [record({ id: "bitcoin", name: "Bitcoin" }) as never]);
   const [book] = normalizeCatalog("openlibrary", [record({ id: "/works/OL123W", name: "A Book" }) as never]);

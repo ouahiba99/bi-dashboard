@@ -1,4 +1,5 @@
 import type { Measurement } from "./catalog";
+import { sourceCapabilities } from "./sourceCapabilities.ts";
 
 export type InsightSource =
   | "dummy" | "fake" | "mercadolibre" | "platzi"
@@ -173,14 +174,16 @@ export function buildCatalogInsightBrief(
       });
     }
 
-    const rated = records.filter((record) => record.rating !== null && record.rating !== undefined && Number.isFinite(record.rating));
-    const averageRating = rated.length ? rated.reduce((sum, item) => sum + (item.rating ?? 0), 0) / rated.length : null;
-    cards.push({
-      label: "Rating coverage",
-      value: percent(rated.length, count),
-      detail: averageRating === null ? "No source-reported ratings available." : `Mean source rating ${averageRating.toFixed(2)} across ${rated.length} records; scale is provider-defined.`,
-      tone: rated.length / count < 0.5 ? "warning" : "neutral",
-    });
+    if (sourceCapabilities[source].rating === "stars") {
+      const rated = records.filter((record) => record.rating !== null && record.rating !== undefined && Number.isFinite(record.rating));
+      const averageRating = rated.length ? rated.reduce((sum, item) => sum + (item.rating ?? 0), 0) / rated.length : null;
+      cards.push({
+        label: "Rating coverage",
+        value: percent(rated.length, count),
+        detail: averageRating === null ? "No source-reported ratings available." : `Mean source rating ${averageRating.toFixed(2)} across ${rated.length} records; scale is provider-defined.`,
+        tone: rated.length / count < 0.5 ? "warning" : "neutral",
+      });
+    }
 
     const inventory = records.filter((record) => record.stock !== null && record.stock !== undefined && Number.isFinite(record.stock));
     if (source === "webdata") {

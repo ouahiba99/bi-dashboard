@@ -31,6 +31,7 @@ import { DecisionBrief } from "./components/DecisionBrief";
 import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
 import { DEFAULT_QUERY_BY_SOURCE, parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
+import { csvCell } from "./engine/csv.ts";
 import { getCatalogSignalLabel, getCatalogSignalValue, canSortByPrimaryMeasure, getActivitySortLabel, getRatingFilterLabel, getRatingSignalScore, getRatingSignalScale, getRatingSortLabel, hasActivitySignal, hasRatingSignal, getActivitySignalValue, getPrimaryMeasurement } from "./domain/dashboardSemantics";
 
 const EChart = lazy(() =>
@@ -127,11 +128,6 @@ const formatMeasure = (product: Product) => {
   }
 
   return measurement.value.toLocaleString();
-};
-
-const csvCell = (v: unknown) => {
-  const s = String(v ?? "");
-  return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replaceAll('"', '""')}"`;
 };
 
 /**
@@ -1290,7 +1286,7 @@ export default function App() {
               {comparisonBenchmarks.length ? (
                 <div className="benchmark-table-wrap">
                   <table className="benchmark-table">
-                    <thead><tr><th>Category</th><th>Metric</th><th>Currency / unit</th><th>Samples</th><th>Median</th><th>Rating data</th><th>Inventory data</th></tr></thead>
+                    <thead><tr><th>Category</th><th>Metric</th><th>Currency / unit</th><th>Samples</th><th>Median</th><th>Rating / grade coverage</th><th>Availability coverage</th></tr></thead>
                     <tbody>
                       {comparisonBenchmarks.slice(0, 12).map((benchmark) => (
                         <tr key={`${benchmark.category}-${benchmark.measurementKind}-${benchmark.dimension}`}>
@@ -1299,8 +1295,8 @@ export default function App() {
                           <td>{benchmark.dimension}</td>
                           <td>{benchmark.sampleCount}</td>
                           <td>{benchmark.median.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
-                          <td>{benchmark.ratingCount}/{benchmark.sampleCount}</td>
-                          <td>{benchmark.availabilityCount}/{benchmark.sampleCount}</td>
+                          <td>{benchmark.ratingCount}/{benchmark.ratingEligibleCount ?? benchmark.sampleCount}</td>
+                          <td>{benchmark.availabilityCount}/{benchmark.availabilityEligibleCount ?? benchmark.sampleCount}</td>
                         </tr>
                       ))}
                     </tbody>

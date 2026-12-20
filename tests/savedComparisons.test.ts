@@ -11,6 +11,7 @@ import {
   parseComparisonLibrary,
   removeSavedScenario,
   restoreSavedComparisonProducts,
+  SavedComparisonScenarioSchema,
   upsertBenchmarkReport,
   upsertSavedComparison,
 } from "../src/engine/savedComparisons.ts";
@@ -61,11 +62,61 @@ test("benchmark reports preserve metadata, coverage, exact dimensions and outlie
   assert.equal(report.providerCount, 2);
   assert.equal(report.recordCount, 7);
   assert.equal(report.ratingCoverageCount, 6);
-  assert.equal(report.availabilityCoverageCount, 6);
+  assert.equal(report.availabilityCoverageCount, 3);
+  assert.equal(report.availabilityCoverageEligibleCount, 4);
   assert.ok(report.benchmarks.some((group) => group.dimension === "USD"));
   assert.ok(report.benchmarks.some((group) => group.dimension === "BRL"));
   assert.ok(report.outliers.some((flag) => flag.value === 900));
   assert.equal(BenchmarkReportSchema.safeParse(report).success, true);
+});
+
+
+test("saved benchmark snapshots retain Nutri-Score and use provider-eligible coverage denominators", () => {
+  const food = createSavedComparisonScenario({
+    id: "950e8400-e29b-41d4-a716-446655440001",
+    name: "Food grades",
+    query: "food",
+    limit: 10,
+    savedAt: "2026-12-17T00:00:00.000Z",
+    products: [{
+      id: "food-1", name: "Oat cereal", brand: "Example", category: "Food",
+      price: null, rating: null, stock: null, reviews: null, discount: null,
+      source: "openfood", currency: "NONE", measureLabel: "Package quantity",
+      measurements: [{ kind: "package_quantity", value: 500, unit: "g" }],
+      nutritionGrade: "a", scanCount: 12, salesCount: null, ratingCount: null,
+      sourceUrl: "https://example.com/food", completeness: 100,
+    }],
+  });
+  const restored = restoreSavedComparisonProducts(food);
+  assert.equal(restored[0].nutritionGrade, "a");
+
+  const report = buildBenchmarkReport(food, "950e8400-e29b-41d4-a716-446655440002", "2026-12-17T01:00:00.000Z");
+  assert.equal(report.ratingCoverageCount, 1);
+  assert.equal(report.ratingCoverageEligibleCount, 1);
+  assert.equal(report.availabilityCoverageCount, 0);
+  assert.equal(report.availabilityCoverageEligibleCount, 0);
+  assert.equal(report.benchmarks[0].ratingCount, 1);
+  assert.equal(report.benchmarks[0].ratingEligibleCount, 1);
+  assert.equal(report.benchmarks[0].availabilityEligibleCount, 0);
+});
+
+test("legacy version-one snapshots without optional provider fields remain readable", () => {
+  const scenario = makeScenario();
+  const legacy = { ...scenario, records: scenario.records.map(({ nutritionGrade: _grade, ...record }) => record) };
+  assert.equal(SavedComparisonScenarioSchema.safeParse(legacy).success, true);
+});
+
+test("benchmark CSV neutralizes spreadsheet formulas in untrusted text fields", () => {
+  const scenario = createSavedComparisonScenario({
+    id: "950e8400-e29b-41d4-a716-446655440003",
+    name: "Formula test",
+    query: "",
+    limit: 10,
+    savedAt: "2026-12-17T00:00:00.000Z",
+    products: [{ ...products[0], category: '=HYPERLINK("https://example.com","open")' }],
+  });
+  const report = buildBenchmarkReport(scenario, "950e8400-e29b-41d4-a716-446655440004", "2026-12-17T01:00:00.000Z");
+  assert.ok(benchmarkReportToCsv(report).includes("'=HYPERLINK("));
 });
 
 test("comparison library upserts newest items and retains only the latest ten", () => {
@@ -125,7 +176,7 @@ test("benchmark report exports include methodology, benchmark groups and outlier
   const csv = benchmarkReportToCsv(report);
   const markdown = benchmarkReportToMarkdown(report);
 
-  assert.ok(csv.includes("row_type,category,measurement_kind"));
+  assert.ok(csv.startsWith('"row_type","category","measurement_kind"'));
   assert.ok(csv.includes("outlier"));
   assert.ok(csv.includes('"Phones, ""global"""'));
   assert.ok(markdown.includes("## Methodology"));

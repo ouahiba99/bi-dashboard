@@ -28,7 +28,9 @@ export type CategoryBenchmark = {
   sampleCount: number;
   median: number;
   ratingCount: number;
+  ratingEligibleCount: number;
   availabilityCount: number;
+  availabilityEligibleCount: number;
 };
 
 export type OutlierFlag = {
@@ -95,14 +97,32 @@ export function buildCategoryBenchmarks(products: AnalyticsProduct[]): CategoryB
   return [...groups.values()].map((items) => {
     const first = getComparableMeasurement(items[0])!;
     const values = items.map((item) => getComparableMeasurement(item)!.value);
+    const ratingEligible = items.filter((item) =>
+      item.source !== undefined && sourceCapabilities[item.source].rating !== "none"
+    );
+    const availabilityEligible = items.filter((item) =>
+      item.source !== undefined && sourceCapabilities[item.source].availability !== "none"
+    );
+    const ratingCount = ratingEligible.filter((item) => {
+      const ratingKind = sourceCapabilities[item.source!].rating;
+      return ratingKind === "nutrition-grade"
+        ? item.nutritionGrade != null
+        : item.rating !== null && item.rating !== undefined && Number.isFinite(item.rating);
+    }).length;
+    const availabilityCount = availabilityEligible.filter((item) =>
+      item.stock !== null && item.stock !== undefined && Number.isFinite(item.stock)
+    ).length;
+
     return {
       category: items[0].category,
       measurementKind: first.kind,
       dimension: measurementDimension(first),
       sampleCount: items.length,
       median: median(values)!,
-      ratingCount: items.filter((item) => item.rating !== null && item.rating !== undefined && Number.isFinite(item.rating)).length,
-      availabilityCount: items.filter((item) => item.stock !== null && item.stock !== undefined).length,
+      ratingCount,
+      ratingEligibleCount: ratingEligible.length,
+      availabilityCount,
+      availabilityEligibleCount: availabilityEligible.length,
     };
   }).sort((a, b) => a.category.localeCompare(b.category) ||
     a.measurementKind.localeCompare(b.measurementKind) || a.dimension.localeCompare(b.dimension));
