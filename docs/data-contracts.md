@@ -66,7 +66,7 @@ The registry in src/domain/sourceCapabilities.ts is the code-level source of tru
 | Makeup API | Retail price, USD when present | Source-reported stars | Not supplied | Not supplied |
 | Books to Scrape | Retail price, GBP | 1–5 source stars | Availability status | Binary in-stock flag |
 
-A missing field from an unsupported capability is not a quality defect. A missing field from a supported capability may be emitted as a coverage flag. The UI must disable controls when the current sample has no values for the relevant supported signal.
+The registry declares a five-point maximum for all current star-rating providers and for the Nutri-Score ordinal filter rank. The normalized Product rating schema rejects values above 5; do not silently rescale an undocumented provider rating.\n\nA missing field from an unsupported capability is not a quality defect. A missing field from a supported capability may be emitted as a coverage flag. The UI must disable controls when the current sample has no values for the relevant supported signal.
 
 ## Metric and missingness rules
 

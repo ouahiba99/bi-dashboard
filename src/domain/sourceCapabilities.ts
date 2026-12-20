@@ -11,18 +11,19 @@ export type AvailabilitySignal = "quantity" | "binary" | "none";
 export const sourceCapabilities: Record<Source, {
   primaryMeasurement: Measurement["kind"] | null;
   rating: RatingSignal;
+  ratingMax: number | null;
   activity: ActivitySignal;
   availability: AvailabilitySignal;
 }> = {
-  dummy: { primaryMeasurement: "price", rating: "stars", activity: "reviews", availability: "quantity" },
-  fake: { primaryMeasurement: "price", rating: "stars", activity: "rating-count", availability: "none" },
-  mercadolibre: { primaryMeasurement: "price", rating: "none", activity: "units-sold", availability: "quantity" },
-  platzi: { primaryMeasurement: "price", rating: "none", activity: "none", availability: "none" },
-  openlibrary: { primaryMeasurement: "publication_year", rating: "stars", activity: "rating-count", availability: "none" },
-  openfood: { primaryMeasurement: "package_quantity", rating: "nutrition-grade", activity: "scans", availability: "none" },
-  coingecko: { primaryMeasurement: "crypto_price", rating: "none", activity: "market-volume", availability: "none" },
-  makeup: { primaryMeasurement: "price", rating: "stars", activity: "none", availability: "none" },
-  webdata: { primaryMeasurement: "price", rating: "stars", activity: "availability", availability: "binary" },
+  dummy: { primaryMeasurement: "price", rating: "stars", ratingMax: 5, activity: "reviews", availability: "quantity" },
+  fake: { primaryMeasurement: "price", rating: "stars", ratingMax: 5, activity: "rating-count", availability: "none" },
+  mercadolibre: { primaryMeasurement: "price", rating: "none", ratingMax: null, activity: "units-sold", availability: "quantity" },
+  platzi: { primaryMeasurement: "price", rating: "none", ratingMax: null, activity: "none", availability: "none" },
+  openlibrary: { primaryMeasurement: "publication_year", rating: "stars", ratingMax: 5, activity: "rating-count", availability: "none" },
+  openfood: { primaryMeasurement: "package_quantity", rating: "nutrition-grade", ratingMax: 5, activity: "scans", availability: "none" },
+  coingecko: { primaryMeasurement: "crypto_price", rating: "none", ratingMax: null, activity: "market-volume", availability: "none" },
+  makeup: { primaryMeasurement: "price", rating: "stars", ratingMax: 5, activity: "none", availability: "none" },
+  webdata: { primaryMeasurement: "price", rating: "stars", ratingMax: 5, activity: "availability", availability: "binary" },
 };
 
 export type SourceSignalRecord = {
@@ -41,8 +42,18 @@ const gradeRank = { e: 1, d: 2, c: 3, b: 4, a: 5 } as const;
 export function getRatingSignalScore(record: SourceSignalRecord, source: Source): number | null {
   const signal = sourceCapabilities[source].rating;
   if (signal === "nutrition-grade") return record.nutritionGrade ? gradeRank[record.nutritionGrade] : null;
-  if (signal === "stars") return typeof record.rating === "number" && Number.isFinite(record.rating) ? record.rating : null;
+  if (signal === "stars") {
+    const maximum = sourceCapabilities[source].ratingMax;
+    return typeof record.rating === "number" && Number.isFinite(record.rating) &&
+      record.rating >= 0 && maximum !== null && record.rating <= maximum
+      ? record.rating
+      : null;
+  }
   return null;
+}
+
+export function getRatingSignalScale(source: Source): number | null {
+  return sourceCapabilities[source].ratingMax;
 }
 
 export function hasRatingSignal(records: SourceSignalRecord[], source: Source): boolean {

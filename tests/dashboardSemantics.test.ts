@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import testCase from "node:test";
 import type { Product } from "../src/services/catalog.ts";
 import { fetchCatalog } from "../src/services/catalog.ts";
-import { canSortByPrimaryMeasure, getActivitySortLabel, getCatalogSignalLabel, getCatalogSignalValue, getPrimaryMeasurement, getRatingSignalScore, hasActivitySignal, hasRatingSignal } from "../src/domain/dashboardSemantics.ts";
+import { canSortByPrimaryMeasure, getActivitySortLabel, getCatalogSignalLabel, getCatalogSignalValue, getPrimaryMeasurement, getRatingSignalScore, getRatingSignalScale, hasActivitySignal, hasRatingSignal } from "../src/domain/dashboardSemantics.ts";
 
 const product = (overrides: Partial<Product> = {}): Product => ({
   id: "record-1", name: "Sample", brand: "Brand", category: "Food",
@@ -37,6 +37,8 @@ testCase("food package quantity sorting is blocked across incompatible units", (
 
 testCase("provider capability registry controls rating and activity availability", () => {
   assert.equal(getRatingSignalScore(product({ rating: 4.5 }), "dummy"), 4.5);
+  assert.equal(getRatingSignalScale("dummy"), 5);
+  assert.equal(getRatingSignalScore(product({ rating: 8 }), "dummy"), null);
   assert.equal(getRatingSignalScore(product({ nutritionGrade: "b" }), "openfood"), 4);
   assert.equal(getRatingSignalScore(product({ rating: 4.5 }), "coingecko"), null);
   assert.equal(hasRatingSignal([product({ rating: null })], "coingecko"), false);

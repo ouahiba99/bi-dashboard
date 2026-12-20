@@ -169,7 +169,7 @@ test("incomplete optional provider metadata does not discard otherwise valid pro
   const [item] = normalizeCatalog("makeup", [record({
     image: null,
     sourceUrl: 42,
-    rating: 12,
+    rating: 7,
     discount: 140,
     publicationYear: 2024.5,
   }) as never]);

@@ -31,7 +31,7 @@ import { DecisionBrief } from "./components/DecisionBrief";
 import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
 import { DEFAULT_QUERY_BY_SOURCE, parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
-import { getCatalogSignalLabel, getCatalogSignalValue, canSortByPrimaryMeasure, getActivitySortLabel, getRatingFilterLabel, getRatingSignalScore, getRatingSortLabel, hasActivitySignal, hasRatingSignal, getActivitySignalValue, getPrimaryMeasurement } from "./domain/dashboardSemantics";
+import { getCatalogSignalLabel, getCatalogSignalValue, canSortByPrimaryMeasure, getActivitySortLabel, getRatingFilterLabel, getRatingSignalScore, getRatingSignalScale, getRatingSortLabel, hasActivitySignal, hasRatingSignal, getActivitySignalValue, getPrimaryMeasurement } from "./domain/dashboardSemantics";
 
 const EChart = lazy(() =>
   import("./components/EChart").then(({ EChart }) => ({
@@ -765,16 +765,16 @@ export default function App() {
     }
 
     const bucketCount = 5;
+    const ratingScale = getRatingSignalScale(source) ?? 5;
     const counts = Array.from({ length: bucketCount }, () => 0);
 
     visibleProducts.forEach((product) => {
-      const score = product.rating;
-
-      if (score === null || score === undefined || score <= 0) return;
+      const score = getRatingSignalScore(product, source);
+      if (score === null || score <= 0) return;
 
       const index = Math.min(
         bucketCount - 1,
-        Math.floor((score / 5) * bucketCount)
+        Math.floor((score / ratingScale) * bucketCount)
       );
 
       counts[index] += 1;

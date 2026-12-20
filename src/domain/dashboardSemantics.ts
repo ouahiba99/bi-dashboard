@@ -58,6 +58,7 @@ export {
   getActivitySortLabel,
   getRatingFilterLabel,
   getRatingSignalScore,
+  getRatingSignalScale,
   getRatingSortLabel,
   hasActivitySignal,
   hasRatingSignal,
