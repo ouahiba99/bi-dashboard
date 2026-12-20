@@ -1,0 +1,40 @@
+# BI Dashboard
+
+> Source-aware catalog intelligence dashboard built with React, TypeScript, Zod, and provider-specific data adapters.
+
+BI Dashboard explores public retail, book, food, beauty, and cryptocurrency catalogs. It is a descriptive analytics application, not a complete market census or a universal comparison engine.
+
+## Start here
+
+- Repository: https://github.com/ouahiba99/bi-dashboard
+- Human and agent instructions: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/AGENTS.md
+- System design: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/system-design.md
+- Data contracts and provider capability matrix: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/data-contracts.md
+- Analytics definitions: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/analytics-model.md
+- Engineering roadmap: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/docs/engineering-roadmap.md
+- Maintainer skill: https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/skills/bi-dashboard-maintainer/SKILL.md
+
+## Important code locations
+
+- Provider adapters, normalization, Zod validation, caching, retry, and provider health: src/services/catalog.ts
+- Shared source and measurement types: src/domain/catalog.ts
+- Provider capabilities and signal semantics: src/domain/sourceCapabilities.ts
+- UI-facing labels and measurement comparability: src/domain/dashboardSemantics.ts
+- Pure analytics, benchmarks, entity identity, and data-quality flags: src/engine/advancedAnalytics.ts
+- Shareable URL state: src/engine/dashboardViewState.ts
+- Saved comparison schemas and persistence: src/engine/savedComparisons.ts
+- Books to Scrape crawler and adapter: scraper/
+- Regression and contract tests: tests/
+
+## Data safety rules
+
+- Record identity is source plus provider-native ID.
+- Null means unknown or not supplied; zero is a real value.
+- Do not compare different measurement kinds, currencies, or exact unit symbols.
+- Use sourceCapabilities.ts before interpreting a provider-specific metric.
+- Do not label metadata completeness as a universal quality score.
+- Keep live, cached, offline-sample, scraped, and historical data distinct.
+
+## Validation
+
+Run npm ci, npm test, and npm run build from the repository root. Unit tests must use deterministic fixtures, not live APIs. Run npm run scrape only when intentionally refreshing the scraped dataset.

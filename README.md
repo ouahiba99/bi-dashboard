@@ -10,6 +10,8 @@ Read these before changing data adapters, metrics, or system behavior:
 - [Data contracts](docs/data-contracts.md) — record grain, identifiers, provider capabilities, field semantics, measurement types, and quality flags.
 - [Analytics model](docs/analytics-model.md) — metric definitions, denominators, and interpretation guardrails.
 - [Agent instructions](AGENTS.md) — mandatory context and engineering rules for coding agents and LLMs.
+- [Maintainer skill](skills/bi-dashboard-maintainer/SKILL.md) — repeatable workflow for provider, analytics, and data-contract changes.
+- [llms.txt](public/llms.txt) and the AI Catalog / ARD manifest in public/.well-known expose the project context to compatible agents.
 - [Engineering roadmap](docs/engineering-roadmap.md) — known technical debt and prioritized improvements.
 
 The dashboard is a multi-domain catalog intelligence workspace. It preserves provider provenance and typed measurements, then produces source-aware summaries for retail listings, books, food products and crypto assets without pretending their metrics are interchangeable.

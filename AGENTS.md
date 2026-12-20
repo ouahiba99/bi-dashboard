@@ -2,6 +2,8 @@
 
 Before changing code, read these files in order:
 
+The reusable [BI Dashboard Maintainer skill](skills/bi-dashboard-maintainer/SKILL.md) provides a task workflow for agents that support Agent Skills.
+
 1. [System design](docs/system-design.md)
 2. [Data contracts](docs/data-contracts.md)
 3. [Analytics model](docs/analytics-model.md)
