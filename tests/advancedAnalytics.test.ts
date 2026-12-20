@@ -25,6 +25,24 @@ test("benchmarks combine only matching categories, metric kinds, and currencies"
   assert.equal(phonesUsd?.ratingCount, 3);
 });
 
+test("rating and availability coverage use provider-supported signals only", () => {
+  const food = {
+    id: "food-1", name: "Food", category: "Food", source: "openfood" as const,
+    measurements: [{ kind: "package_quantity" as const, value: 500, unit: "g" }],
+    rating: null, nutritionGrade: "a" as const, stock: null,
+  };
+  const retail = {
+    ...item(1, 20), category: "Food", source: "platzi" as const,
+    measurements: [{ kind: "price" as const, value: 20, currency: "USD" }],
+    rating: null, stock: null,
+  };
+  const [benchmark] = buildCategoryBenchmarks([food, retail]);
+  assert.equal(benchmark.ratingCount, 1);
+  assert.equal(benchmark.ratingEligibleCount, 1);
+  assert.equal(benchmark.availabilityCount, 0);
+  assert.equal(benchmark.availabilityEligibleCount, 0);
+});
+
 test("package quantities with different or missing units are not combined", () => {
   const products = [
     { ...item(1, 500), source: "openfood" as const, measurements: [{ kind: "package_quantity" as const, value: 500, unit: "g" }] },
