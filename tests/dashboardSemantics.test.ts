@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import testCase from "node:test";
 import type { Product } from "../src/services/catalog.ts";
 import { fetchCatalog } from "../src/services/catalog.ts";
-import { canSortByPrimaryMeasure, getActivitySortLabel, getCatalogSignalLabel, getCatalogSignalValue, getRatingSignalScore, hasActivitySignal, hasRatingSignal } from "../src/domain/dashboardSemantics.ts";
+import { canSortByPrimaryMeasure, getActivitySortLabel, getCatalogSignalLabel, getCatalogSignalValue, getPrimaryMeasurement, getRatingSignalScore, hasActivitySignal, hasRatingSignal } from "../src/domain/dashboardSemantics.ts";
 
 const product = (overrides: Partial<Product> = {}): Product => ({
   id: "record-1", name: "Sample", brand: "Brand", category: "Food",
@@ -49,8 +49,10 @@ testCase("primary-measure sorting checks the declared measurement and exact dime
   const grams = product({ measurements: [{ kind: "package_quantity", value: 500, unit: "g" }] });
   const kilograms = product({ measurements: [{ kind: "package_quantity", value: 1, unit: "kg" }] });
   const wrongKind = product({ measurements: [{ kind: "price", value: 1, currency: "USD" }] });
+  const missingUnit = product({ measurements: [{ kind: "package_quantity", value: 1, unit: null }] });
   assert.equal(canSortByPrimaryMeasure([grams, kilograms], "openfood"), false);
   assert.equal(canSortByPrimaryMeasure([wrongKind], "openfood"), false);
+  assert.equal(canSortByPrimaryMeasure([missingUnit], "openfood"), false);
 });
 
 testCase("publication years and currency-denominated prices remain sortable", () => {
@@ -74,4 +76,17 @@ testCase("an empty DummyJSON search browses the catalog endpoint instead of sear
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+testCase("primary measure selection follows the provider contract, not array position", () => {
+  const coin = product({
+    source: "coingecko",
+    measurements: [
+      { kind: "market_cap", value: 100, currency: "USD" },
+      { kind: "crypto_price", value: 2, currency: "USD" },
+    ],
+  });
+  assert.equal(getPrimaryMeasurement(coin, "coingecko")?.kind, "crypto_price");
+  assert.equal(getPrimaryMeasurement(coin, "coingecko")?.value, 2);
 });

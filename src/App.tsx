@@ -31,7 +31,7 @@ import { DecisionBrief } from "./components/DecisionBrief";
 import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
 import { DEFAULT_QUERY_BY_SOURCE, parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
-import { getCatalogSignalLabel, getCatalogSignalValue, canSortByPrimaryMeasure, getActivitySortLabel, getRatingFilterLabel, getRatingSignalScore, getRatingSortLabel, hasActivitySignal, hasRatingSignal, getActivitySignalValue } from "./domain/dashboardSemantics";
+import { getCatalogSignalLabel, getCatalogSignalValue, canSortByPrimaryMeasure, getActivitySortLabel, getRatingFilterLabel, getRatingSignalScore, getRatingSortLabel, hasActivitySignal, hasRatingSignal, getActivitySignalValue, getPrimaryMeasurement } from "./domain/dashboardSemantics";
 
 const EChart = lazy(() =>
   import("./components/EChart").then(({ EChart }) => ({
@@ -96,7 +96,9 @@ function Icon({ name }: { name: string }) {
 }
 
 const primaryMeasure = (product: Product) =>
-  product.measurements?.[0] ?? null;
+  product.source
+    ? getPrimaryMeasurement(product, product.source)
+    : product.measurements?.[0] ?? null;
 
 const formatMeasure = (product: Product) => {
   const measurement = primaryMeasure(product);

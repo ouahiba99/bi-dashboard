@@ -33,7 +33,6 @@ export type Product = {
   ratingCount?: number | null;
   sourceUrl?: string | null;
   completeness?: number;
-  qualityScore?: number;
 };
 
 const measurementSchema = z.discriminatedUnion("kind", [
@@ -73,7 +72,6 @@ const productSchema = z.object({
   ratingCount: z.number().nullable(),
   sourceUrl: z.string().nullable(),
   completeness: z.number().min(0).max(100),
-  qualityScore: z.number().min(0).max(100),
 });
 
 export type FetchOptions = { category: string; limit: number; signal?: AbortSignal };
@@ -331,7 +329,7 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
     const rawId = record.id;
     const stableId = typeof rawId === "string" ? rawId.trim() : rawId;
     if ((typeof stableId !== "string" || !stableId) && (typeof stableId !== "number" || !Number.isFinite(stableId) || stableId < 0)) continue;
-    const key = String(stableId);
+    const key = JSON.stringify([typeof stableId, stableId]);
     const finiteOrNull = (value: unknown): number | null => {
       if (value === null || value === undefined || value === "") return null;
       const number = Number(value);
@@ -399,12 +397,10 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
       ratingCount: finiteOrNull(record.ratingCount),
       sourceUrl,
       completeness: 0,
-      qualityScore: 0,
     };
 
     const expectedFields = [normalized.name, normalized.brand !== "Unknown brand", normalized.category !== "Other", Boolean(normalized.image)];
     normalized.completeness = Math.round((expectedFields.filter(Boolean).length / expectedFields.length) * 100);
-    normalized.qualityScore = normalized.completeness;
 
     const result = productSchema.safeParse(normalized);
     if (!result.success) continue;
@@ -483,7 +479,10 @@ const adapters: Record<Source, (query: string, options: FetchOptions) => Promise
   },
 };
 
-export function catalogCacheKey(source: Source, query: string, category: string, limit: number) { return `${source}|${query.trim().toLowerCase()}|${category}|${limit}`; }
+export function catalogCacheKey(source: Source, query: string, category: string, limit: number): string {
+  // Structured tuple serialization prevents delimiter collisions in user-controlled text.
+  return JSON.stringify([source, query.trim().toLowerCase(), category, limit]);
+}
 
 type InFlightRequest = {
   promise: Promise<Product[]>;

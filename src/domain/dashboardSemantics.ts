@@ -1,44 +1,63 @@
 import type { Source } from "./catalog.ts";
 import type { Product } from "../services/catalog";
+import { getActivitySignalValue, sourceCapabilities } from "./sourceCapabilities";
 
 const compact = (value: number) =>
   new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
 export function getCatalogSignalLabel(source: Source): string {
-  if (source === "webdata") return "Availability";
-  if (source === "openfood") return "Scans";
-  if (source === "mercadolibre") return "Units sold";
-  if (source === "coingecko") return "24h volume (USD)";
-  if (source === "openlibrary" || source === "fake") return "Rating count";
-  if (source === "dummy") return "Reviews";
-  return "Reviews";
+  const labels = {
+    availability: "Availability",
+    scans: "Scans",
+    "units-sold": "Units sold",
+    "market-volume": "24h volume (USD)",
+    "rating-count": "Rating count",
+    reviews: "Reviews",
+    none: "Activity",
+  } as const;
+  return labels[sourceCapabilities[source].activity];
 }
 
 export function getCatalogSignalValue(product: Product, source: Source): string {
-  if (source === "webdata") {
+  if (sourceCapabilities[source].activity === "availability") {
     return product.stock === null || product.stock === undefined
       ? "Not reported"
       : product.stock > 0 ? "In stock" : "Out of stock";
   }
-  const value = source === "openfood"
-    ? product.scanCount
-    : source === "mercadolibre"
-      ? product.salesCount
-      : source === "coingecko"
-        ? product.marketVolume
-        : product.reviews ?? product.ratingCount;
-  return value === null || value === undefined || !Number.isFinite(value)
-    ? "—"
-    : compact(value);
+  const value = getActivitySignalValue(product, source);
+  return value === null ? "—" : compact(value);
+}
+
+export function getPrimaryMeasurement(product: Product, source: Source) {
+  const expectedKind = sourceCapabilities[source].primaryMeasurement;
+  return expectedKind
+    ? product.measurements?.find((measurement) => measurement.kind === expectedKind) ?? null
+    : null;
+}
+
+function measurementDimension(measurement: NonNullable<Product["measurements"]>[number]): string {
+  if ("currency" in measurement) return measurement.currency.trim().toUpperCase();
+  if ("unit" in measurement) return measurement.unit?.trim() ?? "unspecified";
+  return "year";
 }
 
 export function canSortByPrimaryMeasure(products: Product[], source: Source): boolean {
-  const measurements = products.map((product) => product.measurements?.[0] ?? null).filter(Boolean);
-  if (!measurements.length) return false;
-  if (source !== "openfood") return true;
-  const units = measurements.map((measurement) =>
-    measurement && "unit" in measurement ? measurement.unit : null
-  );
-  return units.every((unit) => typeof unit === "string" && unit.length > 0) &&
-    new Set(units).size === 1;
+  if (!sourceCapabilities[source].primaryMeasurement || !products.length) return false;
+  const measurements = products.map((product) => getPrimaryMeasurement(product, source));
+  if (measurements.some((measurement) => {
+    if (!measurement || !Number.isFinite(measurement.value) || measurement.value < 0) return true;
+    if ("currency" in measurement && !measurement.currency.trim()) return true;
+    if ("unit" in measurement && !measurement.unit?.trim()) return true;
+    return false;
+  })) return false;
+  return new Set(measurements.map((measurement) => measurementDimension(measurement!))).size === 1;
 }
+
+export {
+  getActivitySortLabel,
+  getRatingFilterLabel,
+  getRatingSignalScore,
+  getRatingSortLabel,
+  hasActivitySignal,
+  hasRatingSignal,
+} from "./sourceCapabilities";
