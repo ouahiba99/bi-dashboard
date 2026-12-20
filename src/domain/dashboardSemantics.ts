@@ -1,6 +1,6 @@
 import type { Source } from "./catalog.ts";
 import type { Product } from "../services/catalog";
-import { getActivitySignalValue, sourceCapabilities } from "./sourceCapabilities";
+import { getActivitySignalValue, sourceCapabilities } from "./sourceCapabilities.ts";
 
 const compact = (value: number) =>
   new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
@@ -54,10 +54,11 @@ export function canSortByPrimaryMeasure(products: Product[], source: Source): bo
 }
 
 export {
+  getActivitySignalValue,
   getActivitySortLabel,
   getRatingFilterLabel,
   getRatingSignalScore,
   getRatingSortLabel,
   hasActivitySignal,
   hasRatingSignal,
-} from "./sourceCapabilities";
+} from "./sourceCapabilities.ts";
