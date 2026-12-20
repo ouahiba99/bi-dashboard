@@ -304,7 +304,7 @@ export function benchmarkReportToCsv(report: BenchmarkReport): string {
     "currency_or_unit",
     "sample_count",
     "median",
-    "rating_coverage",
+    "rating_grade_coverage",
     "availability_coverage",
     "outlier_id",
     "outlier_value",
@@ -350,7 +350,7 @@ export function benchmarkReportToMarkdown(report: BenchmarkReport): string {
         "| Category | Metric | Currency / unit | Samples | Median | Rating coverage | Availability coverage |",
         "|---|---|---:|---:|---:|---:|---:|",
         ...report.benchmarks.map((item) =>
-          `| ${item.category.replace(/\|/g, "\\|")} | ${item.measurementKind} | ${item.dimension} | ${item.sampleCount} | ${item.median} | ${item.ratingCount}/${item.sampleCount} | ${item.availabilityCount}/${item.sampleCount} |`
+          `| ${item.category.replace(/\|/g, "\\|")} | ${item.measurementKind} | ${item.dimension} | ${item.sampleCount} | ${item.median} | ${item.ratingCount}/${item.ratingEligibleCount ?? item.sampleCount} | ${item.availabilityCount}/${item.availabilityEligibleCount ?? item.sampleCount} |`
         ),
       ]
     : ["No compatible measurement groups were found."];

@@ -62,7 +62,8 @@ test("benchmark reports preserve metadata, coverage, exact dimensions and outlie
   assert.equal(report.providerCount, 2);
   assert.equal(report.recordCount, 7);
   assert.equal(report.ratingCoverageCount, 6);
-  assert.equal(report.availabilityCoverageCount, 6);
+  assert.equal(report.availabilityCoverageCount, 3);
+  assert.equal(report.availabilityCoverageEligibleCount, 4);
   assert.ok(report.benchmarks.some((group) => group.dimension === "USD"));
   assert.ok(report.benchmarks.some((group) => group.dimension === "BRL"));
   assert.ok(report.outliers.some((flag) => flag.value === 900));
