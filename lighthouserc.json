@@ -2,7 +2,8 @@
   "ci": {
     "collect": {
       "startServerCommand": "npm run preview -- --host 127.0.0.1 --port 4173 --strictPort",
-      "startServerReadyPattern": "127.0.0.1:4173",
+      "startServerReadyPattern": "http://127\\.0\\.0\\.1:4173/",
+      "startServerReadyTimeout": 30000,
       "url": ["http://127.0.0.1:4173/"],
       "numberOfRuns": 3,
       "settings": {
@@ -19,7 +20,7 @@
     },
     "upload": {
       "target": "filesystem",
-      "outputDir": ".lighthouseci"
+      "outputDir": "lighthouse-reports"
     }
   }
 }

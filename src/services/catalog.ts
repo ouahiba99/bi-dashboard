@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-import type { Measurement } from "../domain/catalog";
+import type { Measurement, Source } from "../domain/catalog";
+export type { Source } from "../domain/catalog";
 import { fetchWebBooksDataset, mapWebBooksRows } from "./webBooks.ts";
-
-export type Source = "dummy" | "fake" | "mercadolibre" | "platzi" | "openlibrary" | "openfood" | "coingecko" | "makeup" | "webdata";
 
 export type Product = {
   /** Provider-native identifier; strings preserve IDs that are not numeric. */
@@ -34,7 +33,6 @@ export type Product = {
   ratingCount?: number | null;
   sourceUrl?: string | null;
   completeness?: number;
-  qualityScore?: number;
 };
 
 const measurementSchema = z.discriminatedUnion("kind", [
@@ -54,7 +52,7 @@ const productSchema = z.object({
   category: z.string().trim().min(1),
   tags: z.array(z.string()).optional(),
   price: z.number().finite().nonnegative().nullable(),
-  rating: z.number().finite().min(0).max(10).nullable(),
+  rating: z.number().finite().min(0).max(5).nullable(),
   stock: z.number().finite().nonnegative().nullable(),
   reviews: z.number().finite().nonnegative().nullable(),
   discount: z.number().finite().min(0).max(100).nullable(),
@@ -74,7 +72,6 @@ const productSchema = z.object({
   ratingCount: z.number().nullable(),
   sourceUrl: z.string().nullable(),
   completeness: z.number().min(0).max(100),
-  qualityScore: z.number().min(0).max(100),
 });
 
 export type FetchOptions = { category: string; limit: number; signal?: AbortSignal };
@@ -332,7 +329,7 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
     const rawId = record.id;
     const stableId = typeof rawId === "string" ? rawId.trim() : rawId;
     if ((typeof stableId !== "string" || !stableId) && (typeof stableId !== "number" || !Number.isFinite(stableId) || stableId < 0)) continue;
-    const key = String(stableId);
+    const key = JSON.stringify([typeof stableId, stableId]);
     const finiteOrNull = (value: unknown): number | null => {
       if (value === null || value === undefined || value === "") return null;
       const number = Number(value);
@@ -380,7 +377,7 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
       category,
       tags,
       price,
-      rating: ratingValue !== null && ratingValue <= 10 ? ratingValue : null,
+      rating: ratingValue !== null && ratingValue <= 5 ? ratingValue : null,
       stock: finiteOrNull(record.stock),
       reviews: finiteOrNull(record.reviews),
       discount: discountValue !== null && discountValue <= 100 ? discountValue : null,
@@ -400,12 +397,10 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
       ratingCount: finiteOrNull(record.ratingCount),
       sourceUrl,
       completeness: 0,
-      qualityScore: 0,
     };
 
     const expectedFields = [normalized.name, normalized.brand !== "Unknown brand", normalized.category !== "Other", Boolean(normalized.image)];
     normalized.completeness = Math.round((expectedFields.filter(Boolean).length / expectedFields.length) * 100);
-    normalized.qualityScore = normalized.completeness;
 
     const result = productSchema.safeParse(normalized);
     if (!result.success) continue;
@@ -417,8 +412,12 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
 
 const adapters: Record<Source, (query: string, options: FetchOptions) => Promise<Product[]>> = {
   dummy: async (query, options) => {
-    const category = options.category !== "All categories" ? `/category/${encodeURIComponent(options.category)}` : "/search";
-    const params = category === "/search" ? `?q=${encodeURIComponent(query)}&limit=${options.limit}&sortBy=rating&order=desc` : `?limit=${options.limit}&sortBy=rating&order=desc`;
+    const category = options.category !== "All categories"
+      ? `/category/${encodeURIComponent(options.category)}`
+      : query.trim() ? "/search" : "";
+    const params = category === "/search"
+      ? `?q=${encodeURIComponent(query)}&limit=${options.limit}&sortBy=rating&order=desc`
+      : `?limit=${options.limit}&sortBy=rating&order=desc`;
     const data = await fetchJsonWithTimeout(`https://dummyjson.com/products${category}${params}`, options.signal);
     return (data.products ?? []).map((p: any) => ({ id: p.id, name: p.title, brand: p.brand || "Unbranded", category: p.category, tags: [...new Set([p.category, p.brand, ...(p.tags ?? [])].filter(Boolean).map((tag: string) => tag.toLowerCase()))], price: optionalNumber(p.price), rating: optionalNumber(p.rating), stock: optionalNumber(p.stock), reviews: Array.isArray(p.reviews) ? p.reviews.length : optionalNumber(p.reviews), discount: optionalNumber(p.discountPercentage), image: p.thumbnail, sourceUrl: `https://dummyjson.com/products/${p.id}` }));
   },
@@ -480,7 +479,10 @@ const adapters: Record<Source, (query: string, options: FetchOptions) => Promise
   },
 };
 
-export function catalogCacheKey(source: Source, query: string, category: string, limit: number) { return `${source}|${query.trim().toLowerCase()}|${category}|${limit}`; }
+export function catalogCacheKey(source: Source, query: string, category: string, limit: number): string {
+  // Structured tuple serialization prevents delimiter collisions in user-controlled text.
+  return JSON.stringify([source, query.trim().toLowerCase(), category, limit]);
+}
 
 type InFlightRequest = {
   promise: Promise<Product[]>;

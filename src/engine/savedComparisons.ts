@@ -192,7 +192,6 @@ export function restoreSavedComparisonProducts(scenario: SavedComparisonScenario
     ratingCount: null,
     sourceUrl: record.sourceUrl,
     completeness: 0,
-    qualityScore: 0,
   }));
 }
 

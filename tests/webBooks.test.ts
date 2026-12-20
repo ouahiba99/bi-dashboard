@@ -31,6 +31,8 @@ test("web data maps scraped book rows without inventing review or image fields",
   assert.equal(products[0].stock, parsed.rows[0].inStock === "yes" ? 1 : 0);
   assert.equal(products[0].reviews, null);
   assert.equal(products[0].image, undefined);
+  assert.equal(products[0].sourceUrl, parsed.rows[0].productUrl ?? null);
+  assert.equal(typeof products[0].id, "string");
 });
 
 test("the production web dataset schema rejects empty or invalid rows", () => {
@@ -43,4 +45,15 @@ test("the production web dataset schema rejects empty or invalid rows", () => {
     }).success,
     false,
   );
+});
+
+
+test("legacy book rows receive stable content-based IDs instead of row-position IDs", () => {
+  const legacyRow = {
+    title: "Stable identity test", category: "Fiction", price: 10, rating: 4, inStock: "yes" as const,
+  };
+  const first = mapWebBooksRows([legacyRow])[0];
+  const reordered = mapWebBooksRows([{ ...legacyRow, title: "Another book" }, legacyRow])[1];
+  assert.equal(first.id, reordered.id);
+  assert.equal(first.sourceUrl, null);
 });

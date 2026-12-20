@@ -1,17 +1,23 @@
-export type AnalyticsMeasurement =
-  | { kind: "price" | "crypto_price" | "market_cap" | "market_volume"; value: number; currency: string }
-  | { kind: "package_quantity"; value: number; unit: string | null }
-  | { kind: "publication_year"; value: number }
-  | { kind: "circulating_supply"; value: number; unit: string };
+import type { Measurement, Source } from "../domain/catalog.ts";
+import { sourceCapabilities } from "../domain/sourceCapabilities.ts";
+
+export type AnalyticsMeasurement = Measurement;
 
 export type AnalyticsProduct = {
   id: number | string;
   name: string;
   category: string;
-  source?: string;
+  source?: Source;
   measurements?: AnalyticsMeasurement[];
   rating?: number | null;
+  ratingCount?: number | null;
   stock?: number | null;
+  reviews?: number | null;
+  salesCount?: number | null;
+  scanCount?: number | null;
+  marketCap?: number | null;
+  marketVolume?: number | null;
+  nutritionGrade?: "a" | "b" | "c" | "d" | "e" | null;
   sourceUrl?: string | null;
 };
 
@@ -35,7 +41,8 @@ export type OutlierFlag = {
 };
 
 export function analyticsProductKey(product: AnalyticsProduct): string {
-  return `${product.source ?? "unknown"}:${product.id}:${product.name}`;
+  // Provider identity is source + native ID; display names can change independently.
+  return JSON.stringify([product.source ?? "unknown", typeof product.id, product.id]);
 }
 
 function median(values: number[]): number | null {
@@ -57,18 +64,20 @@ function quartiles(values: number[]): { q1: number; q3: number } | null {
 }
 
 export function getComparableMeasurement(product: AnalyticsProduct): AnalyticsMeasurement | null {
-  const measurement = product.measurements?.find((item) =>
-    Number.isFinite(item.value) && item.value >= 0
-  );
-  if (!measurement) return null;
+  const expectedKind = product.source ? sourceCapabilities[product.source].primaryMeasurement : null;
+  const measurement = expectedKind
+    ? product.measurements?.find((item) => item.kind === expectedKind)
+    : product.measurements?.find((item) => Number.isFinite(item.value) && item.value >= 0);
+  if (!measurement || !Number.isFinite(measurement.value) || measurement.value < 0) return null;
   if ("currency" in measurement && !measurement.currency.trim()) return null;
   if ("unit" in measurement && !measurement.unit?.trim()) return null;
   return measurement;
 }
 
 export function measurementDimension(measurement: AnalyticsMeasurement): string {
-  if ("currency" in measurement) return measurement.currency.toUpperCase();
-  if ("unit" in measurement) return measurement.unit?.trim().toLowerCase() ?? "unspecified";
+  if ("currency" in measurement) return measurement.currency.trim().toUpperCase();
+  // Unit symbols are case-sensitive (m and Mm are different dimensions).
+  if ("unit" in measurement) return measurement.unit?.trim() ?? "unspecified";
   return "year";
 }
 
@@ -79,7 +88,7 @@ export function buildCategoryBenchmarks(products: AnalyticsProduct[]): CategoryB
     const measurement = getComparableMeasurement(product);
     if (!measurement) continue;
     const dimension = measurementDimension(measurement);
-    const key = [product.category.trim().toLowerCase(), measurement.kind, dimension].join("|");
+    const key = JSON.stringify([product.category.trim().toLowerCase(), measurement.kind, dimension]);
     groups.set(key, [...(groups.get(key) ?? []), product]);
   }
 
@@ -105,7 +114,7 @@ export function detectMeasurementOutliers(products: AnalyticsProduct[], minimumS
   for (const product of products) {
     const measurement = getComparableMeasurement(product);
     if (!measurement) continue;
-    const group = [product.category.trim().toLowerCase(), measurement.kind, measurementDimension(measurement)].join("|");
+    const group = JSON.stringify([product.category.trim().toLowerCase(), measurement.kind, measurementDimension(measurement)]);
     groups.set(group, [...(groups.get(group) ?? []), { product, value: measurement.value }]);
   }
 
@@ -137,9 +146,24 @@ export function detectMeasurementOutliers(products: AnalyticsProduct[], minimumS
 
 export function getDataQualityFlags(product: AnalyticsProduct): string[] {
   const flags: string[] = [];
-  if (!getComparableMeasurement(product)) flags.push("measurement_unavailable");
-  if (product.rating === null || product.rating === undefined) flags.push("rating_unavailable");
+  const source = product.source;
+  const capabilities = source ? sourceCapabilities[source] : null;
+
+  if (capabilities?.primaryMeasurement && !getComparableMeasurement(product)) flags.push("measurement_unavailable");
+  if (capabilities?.rating === "nutrition-grade" && product.nutritionGrade == null) flags.push("nutrition_grade_unavailable");
+  if (capabilities?.rating === "stars" && product.rating == null) flags.push("rating_unavailable");
+
+  if (capabilities && capabilities.activity !== "none" && capabilities.activity !== "availability") {
+    const activity = capabilities.activity;
+    const value = activity === "reviews" ? product.reviews
+      : activity === "rating-count" ? product.ratingCount
+        : activity === "units-sold" ? product.salesCount
+          : activity === "scans" ? product.scanCount
+            : activity === "market-volume" ? product.marketVolume
+              : null;
+    if (value == null) flags.push("activity_unavailable");
+  }
+  if (capabilities?.availability !== "none" && product.stock == null) flags.push("availability_unavailable");
   if (!product.sourceUrl) flags.push("source_link_unavailable");
-  if (product.stock === null || product.stock === undefined) flags.push("availability_unavailable");
   return flags;
 }

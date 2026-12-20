@@ -30,7 +30,7 @@ export const DASHBOARD_SORTS = [
   "price-high",
   "rating",
   "reviews",
-  "quality",
+  "completeness",
 ] as const;
 
 export const DASHBOARD_LIMITS = [10, 30, 50, 100] as const;
@@ -99,7 +99,8 @@ export function parseDashboardView(search: string): DashboardViewState {
     query: safeText(params.get("q"), DEFAULT_QUERY_BY_SOURCE[source], 160),
     category: safeText(params.get("category"), "All categories", 120) || "All categories",
     tag: safeText(params.get("tag"), "All tags", 120) || "All tags",
-    sort: isSort(sortValue) ? sortValue : DEFAULT_DASHBOARD_VIEW.sort,
+    // Keep previously shared URLs working after correcting the label from quality to completeness.
+    sort: sortValue === "quality" ? "completeness" : isSort(sortValue) ? sortValue : DEFAULT_DASHBOARD_VIEW.sort,
     minRating: isRatingFilter(ratingValue) ? ratingValue : DEFAULT_DASHBOARD_VIEW.minRating,
     limit: isLimit(limitValue) ? limitValue : DEFAULT_DASHBOARD_VIEW.limit,
   };

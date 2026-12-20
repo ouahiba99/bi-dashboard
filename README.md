@@ -2,6 +2,18 @@
 
 A responsive React and TypeScript dashboard for exploring and comparing live marketplace, book, food, beauty, and cryptocurrency catalog data across eight public APIs plus a scheduled web-scraped book catalog.
 
+## Architecture and contributor context
+
+Read these before changing data adapters, metrics, or system behavior:
+
+- [System design](docs/system-design.md) — component boundaries, request lifecycle, state ownership, scraping, deployment, and failure handling.
+- [Data contracts](docs/data-contracts.md) — record grain, identifiers, provider capabilities, field semantics, measurement types, and quality flags.
+- [Analytics model](docs/analytics-model.md) — metric definitions, denominators, and interpretation guardrails.
+- [Agent instructions](AGENTS.md) — mandatory context and engineering rules for coding agents and LLMs.
+- [Maintainer skill](skills/bi-dashboard-maintainer/SKILL.md) — repeatable workflow for provider, analytics, and data-contract changes.
+- [llms.txt](public/llms.txt) and the AI Catalog / ARD manifest in public/.well-known expose the project context to compatible agents.
+- [Engineering roadmap](docs/engineering-roadmap.md) — known technical debt and prioritized improvements.
+
 The dashboard is a multi-domain catalog intelligence workspace. It preserves provider provenance and typed measurements, then produces source-aware summaries for retail listings, books, food products and crypto assets without pretending their metrics are interchangeable.
 
 ## Features
@@ -62,7 +74,7 @@ The dashboard is a multi-domain catalog intelligence workspace. It preserves pro
 - Normalization into a common product model.
 - Duplicate-record removal.
 - Governed cross-source identifiers.
-- Source provenance and metadata.
+- Source provenance and metadata.\n- Provider capabilities are defined once in src/domain/sourceCapabilities.ts and reused by UI controls and data-quality flags.
 - Core-field completeness and source-link coverage are reported as separate coverage measures; completeness is not mislabeled as a validated quality score.
 - Relevance ranking and sorting by core-field completeness.
 
@@ -129,7 +141,7 @@ The dashboard integrates eight public APIs and one scheduled static web dataset:
 | Makeup API | Beauty products | Search and product-type filtering |
 | Web data | Books to Scrape (daily snapshot) | Category, title, price, rating, and stock filtering |
 
-Provider-specific identifiers, categories, and attributes are normalized for shared navigation, while typed measurements and domain-specific analytics preserve the meaning of each data source. See the [analytics model](docs/analytics-model.md) for the grain, metric definitions and non-comparability rules.
+Provider-native identifiers, categories, and attributes are normalized for shared navigation, while typed measurements and the provider capability registry preserve the meaning of each data source. See [data contracts](docs/data-contracts.md) and the [analytics model](docs/analytics-model.md) for identity, grain, metric definitions, and non-comparability rules.
 
 ## Getting Started
 
@@ -194,43 +206,55 @@ The first `npm run scrape` also installs the pinned Cheerio dependency. The scri
 
 ## Project Structure
 
-```text
+~~~text
 bi-dashboard/
+├── AGENTS.md
+├── docs/
+│   ├── system-design.md
+│   ├── data-contracts.md
+│   ├── analytics-model.md
+│   └── engineering-roadmap.md
 ├── src/
 │   ├── App.tsx
 │   ├── components/
-│   │   ├── EChart.tsx
-│   │   └── registry.tsx
-│   ├── services/
-│   │   └── catalog.ts
+│   ├── domain/
+│   │   ├── catalog.ts
+│   │   ├── books.ts
+│   │   ├── insights.ts
+│   │   └── sourceCapabilities.ts
 │   ├── engine/
-│   │   └── ...
+│   ├── services/
+│   │   ├── catalog.ts
+│   │   └── webBooks.ts
 │   ├── styles.css
-│   └── sales.json
-├── public/
-│   └── data/books.json
+│   └── experience.css
 ├── scraper/
 │   ├── adapters/booksToScrape.ts
 │   ├── crawl.ts
 │   ├── http.ts
 │   ├── robots.ts
 │   └── scrape.ts
-├── package.json
-├── package-lock.json
-├── tsconfig.json
-├── vite.config.ts
-└── README.md
-```
+├── public/data/
+│   ├── books.json
+│   └── history/
+├── tests/
+└── .github/workflows/
+~~~
 
 ### Main Components
 
-- **App.tsx** — Dashboard state, filtering, derived metrics, charts, and UI composition.
-- **catalog.ts** — API adapters, provider normalization, caching, request deduplication, taxonomy, validation, and offline fallbacks.
-- **EChart.tsx** — Reusable ECharts React wrapper.
-- **registry.tsx** — Chart component definitions.
-- **engine/** — Data processing, schemas, and generated property-form utilities.
-- **styles.css** — Dashboard styling and responsive layouts.
-- **sales.json** — Example BI dataset.
+- **App.tsx** — Current dashboard composition and UI state coordinator. Keep new business logic out of this file; move reusable domain rules into src/domain and pure calculations into src/engine.
+- **services/catalog.ts** — Provider adapters, normalization, Zod validation, in-memory cache, in-flight request deduplication, retry behavior, provider health, and offline sample data.
+- **domain/sourceCapabilities.ts** — Single source of truth for each provider's primary measurement, rating semantics, activity signal, and availability semantics.
+- **domain/catalog.ts** — Shared Source and typed-measurement definitions. Product in the catalog service is the current UI-facing compatibility model; see data contracts for the migration note.
+- **engine/advancedAnalytics.ts** — Pure comparison, benchmark, outlier, entity-key, and field-coverage logic.
+- **engine/dashboardViewState.ts** — Validated, shareable URL state.
+- **engine/savedComparisons.ts** — Versioned Zod schemas and browser-local comparison/report persistence.
+- **components/** — Presentation components for charts, decision briefs, historical trends, and saved comparisons.
+- **scraper/** — Separate Node.js scraper; the browser application never crawls third-party sites.
+- **tests/** — Offline unit, adapter-contract, analytics, scraper, and persistence tests.
+
+See system-design.md for module interactions and data-contracts.md for provider semantics.
 
 ## Architecture
 
@@ -264,7 +288,7 @@ flowchart TD
     B --> NORM
 
     NORM --> VALID[Zod Validation]
-    VALID --> DEDUP[Deduplication and Quality Scoring]
+    VALID --> DEDUP[Provider-ID Deduplication and Completeness]
     DEDUP --> CACHE[Response Cache]
 
     CACHE --> FILTER[Filtering and Sorting]
@@ -314,7 +338,7 @@ Responsibilities include:
 - Duplicate removal.
 - Source metadata and provenance.
 - Completeness calculations.
-- Data quality scoring.
+- Source-aware field coverage flags, not a synthetic quality score.
 
 **5. Analytics Layer**
 
@@ -323,7 +347,7 @@ Processes normalized records to calculate:
 - Category distributions.
 - Rating statistics.
 - Review activity.
-- Relevance and quality rankings.
+- Relevance and core-field completeness rankings.
 
 **6. Presentation Layer**
 

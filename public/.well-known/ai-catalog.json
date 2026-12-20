@@ -1,0 +1,26 @@
+{
+  "@context": "https://agenticresourcediscovery.org/context/v1",
+  "specVersion": "1.0",
+  "host": "ouahiba99.github.io",
+  "entries": [
+    {
+      "identifier": "urn:air:github.com:ouahiba99:bi-dashboard-maintainer",
+      "displayName": "BI Dashboard Maintainer",
+      "type": "application/agent-skills+md",
+      "url": "https://raw.githubusercontent.com/ouahiba99/bi-dashboard/main/skills/bi-dashboard-maintainer/SKILL.md",
+      "version": "1.0.0",
+      "description": "A repository-maintenance skill for understanding the BI Dashboard architecture, preserving provider data semantics, improving analytics, and validating changes.",
+      "capabilities": [
+        "provider-adapter-development",
+        "data-contract-review",
+        "analytics-validation",
+        "test-and-build"
+      ],
+      "representativeQueries": [
+        "How do I add a new catalog provider without breaking the dashboard's data semantics?",
+        "How should I change the normalized data model and keep analytics comparable?",
+        "How do I test and evaluate a scraper, provider adapter, or dashboard improvement?"
+      ]
+    }
+  ]
+}

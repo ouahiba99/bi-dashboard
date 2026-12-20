@@ -16,7 +16,7 @@ body { background: #f4f6fb; color: #172033; }
 .brand-mark { border-radius: 11px; background: linear-gradient(145deg,#315ee8,#6c83f7); box-shadow: 0 5px 14px #315ee82c; }
 .brand > span span { color: #315ee8; }
 .live { gap: 9px; color: #667085; }
-.provenance-time { display: block; margin-left: 4px; color: #98a2b3; font-size: 10px; font-weight: 500; }
+.provenance-time { display: block; margin-left: 4px; color: #667085; font-size: 10px; font-weight: 500; }
 .toolbar { align-items: flex-start; flex-wrap: wrap; gap: 18px; padding: 18px clamp(18px, 4vw, 58px); background: rgba(255,255,255,.82); }
 .search { width: min(520px,100%); height: 46px; border-color: #dce3ef; border-radius: 11px; box-shadow: 0 2px 6px #182b4a08; }
 .search:focus-within { border-color: #7d9bf6; box-shadow: 0 0 0 3px #315ee817; }
@@ -29,7 +29,7 @@ body { background: #f4f6fb; color: #172033; }
 .source-options button b { width: 28px; height: 28px; border-radius: 7px; }
 .content { max-width: 1500px; padding: 30px clamp(18px, 4vw, 58px) 56px; }
 .heading { margin-bottom: 22px; }
-.heading p, .panel-head p { color: #71809a; letter-spacing: .1em; font-size: 10px; }
+.heading p, .panel-head p { color: #667085; letter-spacing: .1em; font-size: 10px; }
 .heading h1 { font-size: clamp(25px,3vw,34px); letter-spacing: -.045em; line-height: 1.15; }
 .source-badge { border-color: #dce4f4; border-radius: 999px; color: #425575; background: #fff; padding: 8px 13px; }
 .filterbar { grid-template-columns: repeat(5,minmax(110px,1fr)); gap: 10px; border-color: #e7ebf3; border-radius: 13px; padding: 13px; box-shadow: 0 5px 20px #1c2b4a08; }
@@ -42,7 +42,7 @@ body { background: #f4f6fb; color: #172033; }
 .response-meta { margin: 8px 2px 10px; }
 .analysis-strip { gap: 10px; margin-bottom: 16px; }
 .analysis-strip div { min-height: 62px; border-color: #e7ebf3; border-radius: 11px; padding: 11px 14px; box-shadow: 0 3px 12px #1c2b4a06; }
-.analysis-strip span { color: #71809a; font-size: 11px; }
+.analysis-strip span { color: #667085; font-size: 11px; }
 .analysis-strip strong { color: #24314a; font-size: 15px; font-variant-numeric: tabular-nums; }
 .kpis { gap: 12px; }
 .kpis article, .panel, .advanced-analytics, .history-panel, .provider-health {
@@ -53,7 +53,7 @@ body { background: #f4f6fb; color: #172033; }
 .kpi-icon { border-radius: 11px; }
 .kpis strong { color: #18243a; font-size: 24px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .kpis p { color: #56647b; font-size: 11px; font-weight: 700; }
-.kpis small { color: #8b96a9; line-height: 1.4; }
+.kpis small { color: #667085; line-height: 1.4; }
 .grid { gap: 14px; }
 .panel { padding: 19px; }
 .panel-head { margin-bottom: 14px; }
@@ -83,21 +83,21 @@ button:disabled { cursor: not-allowed; }
 .decision-brief-header { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; }
 .decision-brief .eyebrow { margin:0 0 6px; color:#5872b5; font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
 .decision-brief h2 { margin:0; color:#1b2942; font-size:20px; letter-spacing:-.035em; }
-.decision-brief-context { margin:6px 0 0; color:#75829a; font-size:12px; }
+.decision-brief-context { margin:6px 0 0; color:#667085; font-size:12px; }
 .brief-source { border:1px solid #dce5fa; border-radius:999px; padding:7px 10px; color:#4b639e; background:#fff; font-size:10px; font-weight:750; }
 .brief-headline { margin:19px 0 12px; color:#273653; font-size:14px; letter-spacing:-.01em; }
 .brief-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .brief-card { min-width:0; border:1px solid #e5eaf3; border-radius:11px; padding:14px; background:rgba(255,255,255,.88); }
-.brief-card > span { display:block; color:#75829a; font-size:10px; font-weight:750; letter-spacing:.055em; text-transform:uppercase; }
+.brief-card > span { display:block; color:#667085; font-size:10px; font-weight:750; letter-spacing:.055em; text-transform:uppercase; }
 .brief-card > strong { display:block; margin:9px 0 5px; color:#1d2c48; font-size:clamp(19px,2vw,25px); letter-spacing:-.045em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.brief-card p { margin:0; color:#77839a; font-size:11px; line-height:1.5; }
+.brief-card p { margin:0; color:#667085; font-size:11px; line-height:1.5; }
 .brief-card.warning { border-color:#f0dfc5; background:#fffdf9; }
 .brief-card.warning > strong { color:#9a5b17; }
 .brief-card.positive { border-color:#d9eadf; background:#fbfefc; }
 .brief-card.positive > strong { color:#19734e; }
-.brief-caveat { margin:13px 0 0; padding-top:12px; border-top:1px solid #e6ebf4; color:#77839a; font-size:11px; line-height:1.55; }
+.brief-caveat { margin:13px 0 0; padding-top:12px; border-top:1px solid #e6ebf4; color:#667085; font-size:11px; line-height:1.55; }
 .brief-caveat strong { color:#53627b; }
-.brief-empty, .brief-skeleton { margin:16px 0 0; color:#75829a; font-size:12px; }
+.brief-empty, .brief-skeleton { margin:16px 0 0; color:#667085; font-size:12px; }
 @media (max-width: 900px) {
   .toolbar { align-items:stretch; }
   .search { width:100%; }
@@ -129,4 +129,29 @@ button:disabled { cursor: not-allowed; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; }
+}
+
+
+/* Quality-pass refinements: clearer empty states, data labels and responsive controls. */
+.empty-state {
+  display: grid;
+  min-height: 170px;
+  place-items: center;
+  padding: 24px;
+  color: #667085;
+  text-align: center;
+  line-height: 1.6;
+  background: #fafbfe;
+  border: 1px dashed #dce3ef;
+  border-radius: 11px;
+}
+.rating { white-space: nowrap; }
+.filterbar select:disabled { color: #667085; background: #f2f4f7; cursor: not-allowed; }
+.provider-health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.provider-health-card { min-width: 0; }
+.provider-health-error { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .filterbar { grid-template-columns: 1fr; }
+  .source-options { max-width: 100%; }
+  .provider-health-grid { grid-template-columns: 1fr; }
 }
