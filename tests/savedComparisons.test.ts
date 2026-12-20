@@ -176,7 +176,7 @@ test("benchmark report exports include methodology, benchmark groups and outlier
   const csv = benchmarkReportToCsv(report);
   const markdown = benchmarkReportToMarkdown(report);
 
-  assert.ok(csv.includes("row_type,category,measurement_kind"));
+  assert.ok(csv.startsWith('"row_type","category","measurement_kind"'));
   assert.ok(csv.includes("outlier"));
   assert.ok(csv.includes('"Phones, ""global"""'));
   assert.ok(markdown.includes("## Methodology"));

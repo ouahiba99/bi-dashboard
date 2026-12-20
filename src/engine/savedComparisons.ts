@@ -195,7 +195,6 @@ export function restoreSavedComparisonProducts(scenario: SavedComparisonScenario
     marketCap: null,
     marketVolume: null,
     circulatingSupply: null,
-    nutritionGrade: null,
     scanCount: null,
     salesCount: null,
     ratingCount: null,
