@@ -13,6 +13,14 @@ testCase("price insights compare only like-currency price observations", () => {
   assert.equal(brief.cards.find((card) => card.label === "Rating coverage")?.value, "0%");
 });
 
+
+testCase("providers without a rating capability do not show a false zero-coverage metric", () => {
+  const brief = buildCatalogInsightBrief([
+    { id: "listing-1", name: "Listing", category: "Phones", measurements: [{ kind: "price", value: 100, currency: "BRL" }], rating: null },
+  ], "mercadolibre");
+  assert.equal(brief.cards.some((card) => card.label === "Rating coverage"), false);
+});
+
 testCase("Open Library uses publication year rather than treating it as price", () => {
   const brief = buildCatalogInsightBrief([
     { id: 1, name: "A", category: "Fiction", measurements: [{ kind: "publication_year", value: 1990 }] },
