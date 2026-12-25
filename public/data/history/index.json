@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-24T10:47:24.127Z",
+  "generatedAt": "2026-12-25T10:55:58.752Z",
   "retentionDays": 90,
   "snapshots": [
     {
@@ -2190,6 +2190,318 @@
     {
       "date": "2026-12-24",
       "scrapedAt": "2026-12-24T10:47:22.977Z",
+      "bookCount": 1000,
+      "averagePriceGbp": 35.07,
+      "medianPriceGbp": 35.98,
+      "inStockCount": 1000,
+      "outOfStockCount": 0,
+      "availabilityRate": 100,
+      "categories": [
+        {
+          "category": "Academic",
+          "bookCount": 1,
+          "medianPriceGbp": 13.12,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Add a comment",
+          "bookCount": 67,
+          "medianPriceGbp": 36.17,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Adult Fiction",
+          "bookCount": 1,
+          "medianPriceGbp": 15.36,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Art",
+          "bookCount": 8,
+          "medianPriceGbp": 42.08,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Autobiography",
+          "bookCount": 9,
+          "medianPriceGbp": 40.85,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Biography",
+          "bookCount": 5,
+          "medianPriceGbp": 39.55,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Business",
+          "bookCount": 12,
+          "medianPriceGbp": 33.63,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Childrens",
+          "bookCount": 29,
+          "medianPriceGbp": 28.54,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Christian",
+          "bookCount": 3,
+          "medianPriceGbp": 47.72,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Christian Fiction",
+          "bookCount": 6,
+          "medianPriceGbp": 34.22,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Classics",
+          "bookCount": 19,
+          "medianPriceGbp": 35.01,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Contemporary",
+          "bookCount": 3,
+          "medianPriceGbp": 31.77,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Crime",
+          "bookCount": 1,
+          "medianPriceGbp": 10.97,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Cultural",
+          "bookCount": 1,
+          "medianPriceGbp": 36.58,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Default",
+          "bookCount": 152,
+          "medianPriceGbp": 36.03,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Erotica",
+          "bookCount": 1,
+          "medianPriceGbp": 19.19,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Fantasy",
+          "bookCount": 48,
+          "medianPriceGbp": 43.58,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Fiction",
+          "bookCount": 65,
+          "medianPriceGbp": 39.72,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Food and Drink",
+          "bookCount": 30,
+          "medianPriceGbp": 31.83,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Health",
+          "bookCount": 4,
+          "medianPriceGbp": 51.35,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Historical",
+          "bookCount": 2,
+          "medianPriceGbp": 22.83,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Historical Fiction",
+          "bookCount": 26,
+          "medianPriceGbp": 31.61,
+          "availabilityRate": 100
+        },
+        {
+          "category": "History",
+          "bookCount": 18,
+          "medianPriceGbp": 41.29,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Horror",
+          "bookCount": 17,
+          "medianPriceGbp": 36.97,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Humor",
+          "bookCount": 10,
+          "medianPriceGbp": 31.29,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Music",
+          "bookCount": 13,
+          "medianPriceGbp": 35.02,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Mystery",
+          "bookCount": 32,
+          "medianPriceGbp": 25.39,
+          "availabilityRate": 100
+        },
+        {
+          "category": "New Adult",
+          "bookCount": 6,
+          "medianPriceGbp": 44.18,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Nonfiction",
+          "bookCount": 110,
+          "medianPriceGbp": 32.15,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Novels",
+          "bookCount": 1,
+          "medianPriceGbp": 54.81,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Paranormal",
+          "bookCount": 1,
+          "medianPriceGbp": 15.4,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Parenting",
+          "bookCount": 1,
+          "medianPriceGbp": 37.35,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Philosophy",
+          "bookCount": 11,
+          "medianPriceGbp": 29.93,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Poetry",
+          "bookCount": 19,
+          "medianPriceGbp": 38.77,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Politics",
+          "bookCount": 3,
+          "medianPriceGbp": 52.65,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Psychology",
+          "bookCount": 7,
+          "medianPriceGbp": 31.04,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Religion",
+          "bookCount": 7,
+          "medianPriceGbp": 28.42,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Romance",
+          "bookCount": 35,
+          "medianPriceGbp": 34.53,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Science",
+          "bookCount": 14,
+          "medianPriceGbp": 30.03,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Science Fiction",
+          "bookCount": 16,
+          "medianPriceGbp": 35.32,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Self Help",
+          "bookCount": 5,
+          "medianPriceGbp": 46.35,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Sequential Art",
+          "bookCount": 75,
+          "medianPriceGbp": 36.52,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Short Stories",
+          "bookCount": 1,
+          "medianPriceGbp": 35.88,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Spirituality",
+          "bookCount": 6,
+          "medianPriceGbp": 35.02,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Sports and Games",
+          "bookCount": 5,
+          "medianPriceGbp": 44.84,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Suspense",
+          "bookCount": 1,
+          "medianPriceGbp": 58.33,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Thriller",
+          "bookCount": 11,
+          "medianPriceGbp": 31.49,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Travel",
+          "bookCount": 11,
+          "medianPriceGbp": 38.95,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Womens Fiction",
+          "bookCount": 17,
+          "medianPriceGbp": 43.58,
+          "availabilityRate": 100
+        },
+        {
+          "category": "Young Adult",
+          "bookCount": 54,
+          "medianPriceGbp": 36.61,
+          "availabilityRate": 100
+        }
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "scrapedAt": "2026-12-25T10:55:56.707Z",
       "bookCount": 1000,
       "averagePriceGbp": 35.07,
       "medianPriceGbp": 35.98,
