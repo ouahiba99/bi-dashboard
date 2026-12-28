@@ -112,3 +112,7 @@ Do not flag unsupported rating or inventory fields simply because they are null.
 - The static books dataset has a strict Zod schema in src/domain/books.ts; product URLs are optional only to preserve the committed legacy snapshot and are required in new scraper output.
 - Saved comparison snapshots and reports have their own strict, versioned Zod schemas in src/engine/savedComparisons.ts.
 - Any persisted schema change needs a compatibility or migration decision. Do not silently bump/remove localStorage fields.
+
+## Retired providers
+
+Mercado Libre is not offered in the UI or in cross-provider comparisons because its search API requires an OAuth token. Its field contract above still applies to saved snapshots.

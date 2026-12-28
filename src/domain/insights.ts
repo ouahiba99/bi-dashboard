@@ -221,9 +221,9 @@ export function buildCatalogInsightBrief(
   }
 
   const headline = leadingCategory
-    ? `Most represented category: ${leadingCategory[0]} (${leadingCategory[1]} records · ${percent(leadingCategory[1], count)} of sample)`
+    ? `Most represented category: ${leadingCategory[0]} (${leadingCategory[1]} ${leadingCategory[1] === 1 ? "record" : "records"} · ${percent(leadingCategory[1], count)} of sample)`
     : "Catalog overview";
-  const context = `${count.toLocaleString()} records in the current filtered sample across ${categories.size} categories.`;
+  const context = `${count.toLocaleString()} ${count === 1 ? "record" : "records"} in the current filtered sample across ${categories.size} ${categories.size === 1 ? "category" : "categories"}.`;
   const caveat = source === "coingecko"
     ? "Market capitalization and trading volume describe different things. This brief uses only returned assets and is not a full-market valuation."
     : source === "openfood"

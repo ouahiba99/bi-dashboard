@@ -29,7 +29,7 @@ import { HistoricalTrends } from "./components/HistoricalTrends";
 import { SavedComparisonsPanel } from "./components/SavedComparisonsPanel";
 import { DecisionBrief } from "./components/DecisionBrief";
 import { restoreSavedComparisonProducts, type SavedComparisonScenario } from "./engine/savedComparisons";
-import { DEFAULT_QUERY_BY_SOURCE, parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
+import { ACTIVE_SOURCES, DEFAULT_QUERY_BY_SOURCE, parseDashboardView, serializeDashboardView } from "./engine/dashboardViewState";
 import type { DashboardLimit, DashboardRatingFilter, DashboardSort } from "./engine/dashboardViewState";
 import { getCatalogSignalLabel, getCatalogSignalValue, canSortByPrimaryMeasure, getActivitySortLabel, getRatingFilterLabel, getRatingSignalScore, getRatingSignalScale, getRatingSortLabel, hasActivitySignal, hasRatingSignal, getActivitySignalValue, getPrimaryMeasurement } from "./domain/dashboardSemantics";
 
@@ -38,14 +38,6 @@ const EChart = lazy(() =>
     default: EChart,
   }))
 );
-
-function optimizedThumbnailUrl(image: Product["image"]): Product["image"] {
-  if (!image || !image.startsWith("https://cdn.dummyjson.com/")) {
-    return image;
-  }
-
-  return `https://images.weserv.nl/?url=${encodeURIComponent(image)}&w=76&h=76&fit=contain&output=webp&q=75`;
-}
 
 const money = (n: number) =>
   n.toLocaleString(undefined, {
@@ -126,13 +118,40 @@ const formatMeasure = (product: Product) => {
     return `${measurement.value.toLocaleString()} ${measurement.unit}`;
   }
 
-  return measurement.value.toLocaleString();
+  // Only publication years remain; they are printed without digit grouping.
+  return String(measurement.value);
 };
 
 const csvCell = (v: unknown) => {
   const s = String(v ?? "");
   return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replaceAll('"', '""')}"`;
 };
+
+const SERIES_COLORS = ["#3b5bdb", "#7c5cff", "#0f9d72", "#d97706", "#e0526a", "#0e8fb3", "#94a3b8"];
+
+/** Formats a value of the source's primary measurement; years are never grouped as "2,008". */
+function formatValue(value: number, source: Source, unit: string | null, compactForm = false): string {
+  if (source === "openlibrary") return String(Math.round(value));
+  const notation = compactForm ? "compact" : "standard";
+  if (source === "openfood") {
+    const text = new Intl.NumberFormat(undefined, { notation, maximumFractionDigits: 2 }).format(value);
+    return unit ? `${text} ${unit}` : text;
+  }
+  const currency = sourceMetadata[source].currency;
+  return new Intl.NumberFormat(undefined, {
+    notation,
+    maximumFractionDigits: compactForm ? 1 : 2,
+    ...(currency === "NONE" ? {} : { style: "currency" as const, currency }),
+  }).format(value);
+}
+
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "records", label: "Records" },
+  { id: "compare", label: "Compare" },
+  { id: "sources", label: "Sources" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
 
 /**
  * Loads the chart only when its placeholder approaches the viewport.
@@ -225,6 +244,8 @@ export default function App() {
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [comparisonError, setComparisonError] = useState("");
   const skipComparisonReset = useRef(false);
+  const [tab, setTab] = useState<TabId>("overview");
+  const [webCategories, setWebCategories] = useState<string[]>([]);
 
   useEffect(() => subscribeProviderHealth(() => setProviderHealth(getProviderHealth())), []);
 
@@ -251,6 +272,7 @@ export default function App() {
     setError("");
     setCacheHit(false);
     setIsFallback(false);
+    setLatency(null);
 
     const started = performance.now();
     const options: FetchOptions = { category, limit };
@@ -266,6 +288,7 @@ export default function App() {
             (category === "All categories" || row.category === category)
           ).slice(0, limit);
           const items = normalizeCatalog("webdata", mapWebBooksRows(matchingRows));
+          setWebCategories([...new Set(dataset.rows.map((row) => row.category))]);
           const scrapedAt = Date.parse(dataset.scrapedAt);
           setWebDataMeta({ source: dataset.source, scrapedAt: dataset.scrapedAt });
           setProducts(items);
@@ -311,14 +334,17 @@ export default function App() {
       setDataUpdatedAt(fetchedAt);
       setProducts(items);
       setLatency(Math.round(performance.now() - started));
-      if (!items.length) setError(`No products found for “${submitted}”. Try another search or category.`);
     }).catch((caught: unknown) => {
       if (!active) return;
       setProducts(getFallback(source, submitted));
       setDataUpdatedAt(Date.now());
       setIsFallback(true);
       setLatency(Math.round(performance.now() - started));
-      setError(`${caught instanceof Error ? caught.message : "The live source is unavailable"}. Showing offline sample data.`);
+      // Browsers report network and CORS failures as an opaque TypeError.
+      const reason = caught instanceof TypeError
+        ? `Couldn't reach ${sources[source].label}`
+        : caught instanceof Error ? caught.message : "The live source is unavailable";
+      setError(`${reason}. Showing offline sample data.`);
     }).finally(() => active && setLoading(false));
 
     return () => {
@@ -349,6 +375,7 @@ export default function App() {
     const values = [
       ...new Set([
         ...sourceTaxonomy[source].categories,
+        ...(source === "webdata" ? webCategories : []),
         ...products.map((p) => p.category).filter(Boolean),
       ]),
     ];
@@ -357,7 +384,7 @@ export default function App() {
       "All categories",
       ...values.sort((a, b) => a.localeCompare(b)),
     ];
-  }, [products, source]);
+  }, [products, source, webCategories]);
 
   const tagOptions = useMemo(() => {
     const values = [
@@ -560,17 +587,9 @@ export default function App() {
     : visibleProducts.some((product) => product.rating !== null);
 
   const aggregateMeasureUnit = primaryMeasure(visibleProducts.find((product) => primaryMeasure(product) !== null) ?? ({} as Product));
-  const formatAggregateMeasure = (value: number | null) => {
-    if (value === null) return "—";
-    if (source === "openfood" && aggregateMeasureUnit && "unit" in aggregateMeasureUnit && aggregateMeasureUnit.unit) {
-      return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${aggregateMeasureUnit.unit}`;
-    }
-    const currency = sourceMetadata[source].currency;
-    if (currency === "USD" || currency === "BRL" || currency === "GBP") {
-      return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
-    }
-    return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
-  };
+  const aggregateUnit = aggregateMeasureUnit && "unit" in aggregateMeasureUnit ? aggregateMeasureUnit.unit : null;
+  const formatAggregateMeasure = (value: number | null) =>
+    value === null ? "—" : formatValue(value, source, aggregateUnit);
 
   const comparisonBenchmarks = useMemo(
     () => buildCategoryBenchmarks(comparisonProducts ?? []),
@@ -593,9 +612,10 @@ export default function App() {
       map.set(label, (map.get(label) ?? 0) + 1);
     });
 
-    return [...map.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6);
+    const sorted = [...map.entries()].sort((a, b) => b[1] - a[1]);
+    // Keep every record in the donut so its percentages describe the whole sample.
+    const rest = sorted.slice(6).reduce((sum, [, value]) => sum + value, 0);
+    return rest ? [...sorted.slice(0, 6), ["Other categories", rest] as [string, number]] : sorted;
   }, [visibleProducts]);
 
   const topProducts = useMemo(() => {
@@ -637,66 +657,37 @@ export default function App() {
     tooltip: {
       trigger: "axis",
       axisPointer: { type: "shadow" },
+      confine: true,
+      valueFormatter: (value) => formatValue(Number(value), source, topMeasureUnit),
     },
-    grid: {
-      left: 8,
-      right: 16,
-      top: 18,
-      bottom: 35,
-      containLabel: true,
-    },
+    grid: { left: 4, right: 76, top: 8, bottom: 4, containLabel: true },
     xAxis: {
       type: "value",
-      splitLine: { lineStyle: { color: "#edf0f4" } },
-      axisLabel: {
-        color: "#8b95a5",
-        formatter: (v: number) =>
-          sourceMetadata[source].currency === "USD"
-            ? `${v}`
-            : sourceMetadata[source].currency === "BRL"
-              ? `R${v}`
-              : sourceMetadata[source].currency === "GBP"
-                ? `£${v}`
-                : `${v}`,
-      },
+      // Years do not start at zero; money and quantities do.
+      scale: source === "openlibrary",
+      splitNumber: 4,
+      splitLine: { lineStyle: { color: "#eef1f6" } },
+      axisLabel: { color: "#667085", hideOverlap: true, formatter: (v: number) => formatValue(v, source, null, true) },
     },
     yAxis: {
       type: "category",
       inverse: true,
-      data: topProducts.map((p) =>
-        p.name.length > 26 ? `${p.name.slice(0, 26)}…` : p.name
-      ),
-      axisLabel: {
-        color: "#667085",
-        width: 150,
-        overflow: "truncate",
-      },
+      data: topProducts.map((p) => p.name),
+      axisTick: { show: false },
+      axisLine: { show: false },
+      axisLabel: { color: "#475467", width: 120, overflow: "truncate" },
     },
     series: [
       {
         type: "bar",
-        data: topProducts.map(
-          (p) => primaryMeasure(p)?.value ?? 0
-        ),
-        barWidth: 13,
-        itemStyle: {
-          borderRadius: [0, 5, 5, 0],
-          color: "#2563eb",
-        },
+        data: topProducts.map((p) => primaryMeasure(p)?.value ?? 0),
+        barMaxWidth: 16,
+        itemStyle: { borderRadius: [0, 5, 5, 0], color: SERIES_COLORS[0] },
         label: {
           show: true,
           position: "right",
-          formatter: (p) =>
-            sourceMetadata[source].currency === "USD"
-              ? money(Number(p.value))
-              : sourceMetadata[source].currency === "BRL" || sourceMetadata[source].currency === "GBP"
-                ? new Intl.NumberFormat(undefined, {
-                    style: "currency",
-                    currency: sourceMetadata[source].currency,
-                    maximumFractionDigits: 2,
-                  }).format(Number(p.value))
-                : Number(p.value).toLocaleString(),
-          color: "#667085",
+          formatter: (p) => formatValue(Number(p.value), source, null),
+          color: "#475467",
           fontSize: 11,
         },
       },
@@ -704,48 +695,25 @@ export default function App() {
   };
 
   const pieOption: EChartsOption = {
-    tooltip: {
-      trigger: "item",
-      formatter: "{b}: {c} ({d}%)",
-    },
+    tooltip: { trigger: "item", formatter: "{b}: {c} ({d}%)", confine: true },
     legend: {
+      type: "scroll",
       bottom: 0,
       left: "center",
       icon: "circle",
       itemWidth: 8,
       itemHeight: 8,
-      textStyle: {
-        color: "#667085",
-        fontSize: 11,
-      },
+      textStyle: { color: "#475467", fontSize: 11 },
     },
     series: [
       {
         name: "Categories",
         type: "pie",
-        radius: ["48%", "72%"],
+        radius: ["46%", "68%"],
         center: ["50%", "43%"],
-        avoidLabelOverlap: true,
-        itemStyle: {
-          borderRadius: 4,
-          borderColor: "#fff",
-          borderWidth: 3,
-        },
+        itemStyle: { borderRadius: 4, borderColor: "#fff", borderWidth: 2 },
         label: { show: false },
-        data: categoryData.map(([name, value], i) => ({
-          name,
-          value,
-          itemStyle: {
-            color: [
-              "#2563eb",
-              "#7c5cff",
-              "#24a87a",
-              "#f59e0b",
-              "#ef6a7a",
-              "#94a3b8",
-            ][i],
-          },
-        })),
+        data: categoryData.map(([name, value], i) => ({ name, value, itemStyle: { color: SERIES_COLORS[i] } })),
       },
     ],
   };
@@ -823,7 +791,42 @@ export default function App() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    // Tags come from the previous result set, so they cannot carry over to a new search.
+    setTag("All tags");
     setSubmitted(search.trim());
+  }
+
+  function selectSource(key: Source) {
+    if (key === source) return;
+    setSource(key);
+    setSearch(DEFAULT_QUERY_BY_SOURCE[key]);
+    setSubmitted(DEFAULT_QUERY_BY_SOURCE[key]);
+    setProducts([]);
+    setLoading(true);
+    setError("");
+    setWebDataMeta(null);
+    setCategory("All categories");
+    setTag("All tags");
+    setMinRating(0);
+    setSort("relevance");
+  }
+
+  function resetFilters() {
+    setCategory("All categories");
+    setTag("All tags");
+    setSort("relevance");
+    setMinRating(0);
+    setLimit(30);
+  }
+
+  function moveTab(event: React.KeyboardEvent) {
+    const index = TABS.findIndex((item) => item.id === tab);
+    const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : null;
+    if (next === null) return;
+    event.preventDefault();
+    const target = TABS[(next + TABS.length) % TABS.length].id;
+    setTab(target);
+    document.getElementById(`tab-${target}`)?.focus();
   }
 
   async function copyDashboardLink() {
@@ -850,7 +853,7 @@ export default function App() {
   async function compareAllProviders(queryValue = submitted, limitValue = limit) {
     setComparisonLoading(true);
     setComparisonError("");
-    const selectedSources = (Object.keys(sources) as Source[]).filter((provider) => provider !== "webdata");
+    const selectedSources = ACTIVE_SOURCES.filter((provider) => provider !== "webdata");
     const results = await Promise.allSettled(selectedSources.map(async (provider) => {
       const key = catalogCacheKey(provider, queryValue, "All categories", limitValue);
       const cached = catalogCache.get(key);
@@ -944,9 +947,8 @@ export default function App() {
 
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `${source}-${submitted
-      .replace(/[^a-z0-9]+/gi, "-")
-      .toLowerCase()}-catalog.csv`;
+    const slug = submitted.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    anchor.download = [source, slug, "catalog"].filter(Boolean).join("-") + ".csv";
 
     document.body.appendChild(anchor);
     anchor.click();
@@ -956,35 +958,39 @@ export default function App() {
   }
 
   return (
-    <main className="dashboard">
+    <div className="dashboard">
       <header className="topbar">
         <div className="brand">
-          <div className="brand-mark">B</div>
+          <div className="brand-mark" aria-hidden="true">B</div>
           <span>
             BI<span>dash</span>
           </span>
         </div>
 
-        <div className={`live ${isFallback ? "fallback" : ""}`}>
+        <div className={`live ${isFallback ? "fallback" : ""} ${error && !isFallback ? "failed" : ""}`} role="status">
           <i />
           {loading
             ? "Loading data"
             : isFallback
               ? "Offline sample data"
-              : source === "webdata"
-                ? "Scraped web snapshot"
-                : cacheHit
-                  ? "Cached data"
-                  : "Live data"}
+              : error
+                ? "Data unavailable"
+                : source === "webdata"
+                  ? "Scraped web snapshot"
+                  : cacheHit
+                    ? "Cached data"
+                    : "Live data"}
           {dataUpdatedAt !== null && !loading && (
             <small className="provenance-time" title={isFallback ? "Time the offline sample was loaded" : "Time the provider data was fetched"}>
-              {source === "webdata" ? "Last scraped" : isFallback ? "Sample loaded" : "Updated"} {new Date(dataUpdatedAt).toLocaleString()}
+              {source === "webdata" ? "Last scraped" : isFallback ? "Sample loaded" : "Updated"} {new Date(dataUpdatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+              {!cacheHit && latency !== null && source !== "webdata" && !isFallback ? ` · ${latency} ms` : ""}
             </small>
           )}
         </div>
       </header>
 
-      <section className="toolbar">
+      <main className="content">
+        <section className="toolbar" aria-label="Search and data source">
         <form className="search" onSubmit={submit}>
           <Icon name="search" />
           <input
@@ -996,75 +1002,41 @@ export default function App() {
           <button type="submit">Search</button>
         </form>
 
-        <div className="source-picker">
-          <span>Data source</span>
-          <div className="source-options">
-            {(Object.keys(sources) as Source[]).map((key) => (
+          <div className="source-options" role="group" aria-label="Data source">
+            {ACTIVE_SOURCES.map((key) => (
               <button
                 key={key}
                 type="button"
                 className={source === key ? "active" : ""}
-                onClick={() => {
-                  setSource(key);
-                  setSearch(DEFAULT_QUERY_BY_SOURCE[key]);
-                  setSubmitted(DEFAULT_QUERY_BY_SOURCE[key]);
-                  setWebDataMeta(null);
-                  setCategory("All categories");
-                  setTag("All tags");
-                  setMinRating(0);
-                  setSort("relevance");
-                }}
+                aria-pressed={source === key}
+                onClick={() => selectSource(key)}
                 title={sources[key].hint}
               >
-                <b>{sources[key].short}</b>
-                <span>{sources[key].label}</span>
+                {sources[key].label}
               </button>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="provider-health" aria-labelledby="provider-health-title">
-        <div className="provider-health-heading">
-          <div>
-            <p>Connection overview</p>
-            <h2 id="provider-health-title">Provider health</h2>
-          </div>
-          <span>In-memory session metrics</span>
-        </div>
-        <div className="provider-health-grid">
-          {(Object.keys(sources) as Source[]).map((key) => {
-            const health = providerHealth[key];
-            const successRate = health.requests ? Math.round((health.successes / health.requests) * 100) : null;
-            const statusLabel = health.status === "unknown" ? "Not checked" : health.status[0].toUpperCase() + health.status.slice(1);
-            return (
-              <article className="provider-health-card" key={key}>
-                <div className="provider-health-card-top">
-                  <strong>{sources[key].label}</strong>
-                  <span className={`health-status ${health.status}`}><i />{statusLabel}</span>
-                </div>
-                <div className="provider-health-stats">
-                  <span><b>{health.lastLatencyMs === null ? "—" : `${health.lastLatencyMs} ms`}</b>Last response</span>
-                  <span><b>{successRate === null ? "—" : `${successRate}%`}</b>Success rate</span>
-                  <span><b>{health.lastSuccessAt === null ? "—" : new Date(health.lastSuccessAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b>Last success</span>
-                </div>
-                {health.lastError && <p className="provider-health-error" title={health.lastError}>{health.lastError}</p>}
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <div className="content">
         <div className="heading">
           <div>
-            <p>{sourceMetadata[source].healthLabel} intelligence</p>
+            <p>{sourceMetadata[source].healthLabel} · {sources[source].label}</p>
             <h1>
               {submitted.trim() ? `Results for “${submitted}”` : `${sourceMetadata[source].healthLabel} overview`}
             </h1>
+            {source === "webdata" && (
+              <small>
+                Source: <a href={webDataMeta?.source ?? "https://books.toscrape.com/"} target="_blank" rel="noreferrer">Books to Scrape</a>, a public practice catalog, refreshed by a scheduled scrape.
+              </small>
+            )}
           </div>
-          <span className="source-badge">{sources[source].label}</span>
+          <div className="actions">
+            <button type="button" className="button" onClick={copyDashboardLink} title="Copy a link that restores this source, search and filters">Copy link</button>
+            <button type="button" className="button" onClick={exportVisibleRecords} disabled={loading || visibleProducts.length === 0}>Export CSV</button>
+            <button type="button" className="button primary" onClick={refreshCatalogData} disabled={loading}>Refresh</button>
+          </div>
         </div>
+        {shareStatus && <p className="share-status" role="status">{shareStatus}</p>}
 
         <section className="filterbar" aria-label="Catalog controls">
           <label>
@@ -1156,186 +1128,36 @@ export default function App() {
             </select>
           </label>
 
-          <button
-            type="button"
-            className="share-view"
-            onClick={copyDashboardLink}
-            title="Copy a link that restores this source, search and filters"
-          >
-            Copy view link
-          </button>
-
-          <button
-            type="button"
-            className="reset"
-            onClick={() => {
-              setCategory("All categories");
-              setTag("All tags");
-              setSort("relevance");
-              setMinRating(0);
-              setLimit(30);
-            }}
-          >
-            Reset
-          </button>
-
-          <button
-            type="button"
-            className="export"
-            onClick={exportVisibleRecords}
-            disabled={loading || visibleProducts.length === 0}
-          >
-            Export CSV
-          </button>
-
-          <button
-            type="button"
-            className="refresh"
-            onClick={refreshCatalogData}
-            disabled={loading}
-          >
-            ↻ Refresh
-          </button>
+          <button type="button" className="button" onClick={resetFilters}>Reset</button>
         </section>
-        {shareStatus && <p className="share-status" role="status">{shareStatus}</p>}
-
-        <div className="response-meta" aria-live="polite">
-          <span
-            className={
-              loading ? "pending" : cacheHit ? "cached" : "ready"
-            }
-          >
-            {loading
-              ? source === "webdata" ? "Loading web dataset…" : "Requesting live data…"
-              : isFallback ? "Offline sample data"
-                : source === "webdata" ? "Scraped dataset loaded"
-                  : cacheHit ? "Cached response" : "Live response"}
-          </span>
-
-          {latency !== null && <span>{latency} ms</span>}
-        </div>
-
-        {source === "webdata" && (
-          <div className="response-meta webdata-provenance" aria-live="polite">
-            <span>
-              Source: <a href={webDataMeta?.source ?? "https://books.toscrape.com/"} target="_blank" rel="noreferrer">Books to Scrape</a>
-            </span>
-            <span>
-              {loading
-                ? "Loading source metadata…"
-                : webDataMeta
-                  ? `Last scraped: ${new Date(webDataMeta.scrapedAt).toLocaleString()}`
-                  : "Scrape metadata is unavailable"}
-            </span>
-          </div>
-        )}
 
         {error && (
-          <div className="notice">
-            <span>!</span>
+          <div className="notice" role="alert">
+            <span aria-hidden="true">!</span>
             {error}
-            <button type="button" onClick={refreshCatalogData}>
-              Retry
-            </button>
+            <button type="button" onClick={refreshCatalogData}>Retry</button>
           </div>
         )}
 
-        <section className="analysis-strip" aria-label="Data quality summary">
-          <div>
-            <span>Data completeness</span>
-            <strong>
-              {loading ? "—" : `${Math.round(metrics.completeness)}%`}
-            </strong>
-          </div>
-          <div>
-            <span>Source-link coverage</span>
-            <strong>
-              {loading ? "—" : `${Math.round(metrics.sourceLinkCoverage)}%`}
-            </strong>
-          </div>
-          <div>
-            <span>Median {sourceMetadata[source].measureLabel.toLowerCase()}</span>
-            <strong>
-              {loading ? "—" : formatAggregateMeasure(metrics.medianPrice)}
-            </strong>
-          </div>
-          <div>
-            <span>Categories</span>
-            <strong>{loading ? "—" : metrics.categoryCount}</strong>
-          </div>
-        </section>
-
-        <section className="advanced-analytics" aria-labelledby="advanced-analytics-title">
-          <div className="advanced-analytics-heading">
-            <div>
-              <p>Cross-provider intelligence</p>
-              <h2 id="advanced-analytics-title">Comparable benchmarks & outliers</h2>
-              <small>Only matching categories, metric types, and exact currencies or units are grouped. No FX or unit conversion is applied.</small>
-            </div>
-            <button type="button" onClick={() => void compareAllProviders()} disabled={comparisonLoading}>
-              {comparisonLoading ? "Comparing providers…" : "Compare all providers"}
+        <div className="tabs" role="tablist" aria-label="Dashboard views" onKeyDown={moveTab}>
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              id={`tab-${item.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              aria-controls={`panel-${item.id}`}
+              tabIndex={tab === item.id ? 0 : -1}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+              {item.id === "records" && !loading && <span>{visibleProducts.length}</span>}
             </button>
-          </div>
-          {comparisonError && <p className="comparison-message" role="status">{comparisonError}</p>}
-          {comparisonProducts === null ? (
-            <p className="comparison-empty">Run a comparison to fetch the current query across the eight live API providers. The scraped web snapshot is excluded. Failed providers are excluded, not replaced with sample data.</p>
-          ) : (
-            <>
-              <div className="comparison-summary">
-                <span><b>{new Set(comparisonProducts.map((item) => item.source)).size}</b> providers returned data</span>
-                <span><b>{comparisonProducts.length}</b> records analyzed</span>
-                <span><b>{comparisonBenchmarks.length}</b> comparable groups</span>
-                <span><b>{comparisonOutliers.length}</b> IQR outlier flags</span>
-              </div>
-              {comparisonBenchmarks.length ? (
-                <div className="benchmark-table-wrap">
-                  <table className="benchmark-table">
-                    <thead><tr><th>Category</th><th>Metric</th><th>Currency / unit</th><th>Samples</th><th>Median</th><th>Rating data</th><th>Inventory data</th></tr></thead>
-                    <tbody>
-                      {comparisonBenchmarks.slice(0, 12).map((benchmark) => (
-                        <tr key={`${benchmark.category}-${benchmark.measurementKind}-${benchmark.dimension}`}>
-                          <td>{humanize(benchmark.category)}</td>
-                          <td>{benchmark.measurementKind.replace(/_/g, " ")}</td>
-                          <td>{benchmark.dimension}</td>
-                          <td>{benchmark.sampleCount}</td>
-                          <td>{benchmark.median.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
-                          <td>{benchmark.ratingCount}/{benchmark.sampleCount}</td>
-                          <td>{benchmark.availabilityCount}/{benchmark.sampleCount}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : <p className="comparison-empty">No records shared an exact category, metric type, and currency/unit. Incompatible records remain separate.</p>}
-              {comparisonOutliers.length > 0 && (
-                <p className="outlier-note">Outlier review: {comparisonOutliers.slice(0, 5).map((flag) => `${flag.id} (${flag.direction}, ${flag.value.toLocaleString()})`).join(" · ")}. Flags use the 1.5×IQR rule and never remove records.</p>
-              )}
-            </>
-          )}
-          <SavedComparisonsPanel
-            products={comparisonProducts}
-            query={submitted}
-            limit={limit}
-            loading={comparisonLoading}
-            onLoad={(scenario: SavedComparisonScenario) => {
-              skipComparisonReset.current = true;
-              setComparisonProducts(restoreSavedComparisonProducts(scenario));
-              setSearch(scenario.query);
-              setSubmitted(scenario.query);
-              setLimit(scenario.limit);
-              setComparisonError("Loaded a saved snapshot. These records are historical and have not been refreshed.");
-            }}
-            onRun={(scenario: SavedComparisonScenario) => {
-              setSearch(scenario.query);
-              setSubmitted(scenario.query);
-              setLimit(scenario.limit);
-              void compareAllProviders(scenario.query, scenario.limit);
-            }}
-          />
-        </section>
+          ))}
+        </div>
 
-        {source === "webdata" && <HistoricalTrends />}
-
+        <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden={tab !== "overview"}>
         <section className="kpis">
           <article>
             <div className="kpi-icon blue">
@@ -1353,11 +1175,11 @@ export default function App() {
               <Icon name="trend" />
             </div>
             <div>
-              <p>{sourceMetadata[source].measureLabel}</p>
+              <p>Average {sourceMetadata[source].measureLabel.toLowerCase()}</p>
               <strong>
                 {loading ? "—" : formatAggregateMeasure(metrics.price)}
               </strong>
-              <small>average of the displayed measurement</small>
+              <small>across the records shown</small>
             </div>
           </article>
 
@@ -1421,7 +1243,30 @@ export default function App() {
           </article>
         </section>
 
-        <DecisionBrief products={visibleProducts} source={source} loading={loading} />
+        <section className="analysis-strip" aria-label="Data quality summary">
+          <div>
+            <span>Data completeness</span>
+            <strong>
+              {loading ? "—" : `${Math.round(metrics.completeness)}%`}
+            </strong>
+          </div>
+          <div>
+            <span>Source-link coverage</span>
+            <strong>
+              {loading ? "—" : `${Math.round(metrics.sourceLinkCoverage)}%`}
+            </strong>
+          </div>
+          <div>
+            <span>Median {sourceMetadata[source].measureLabel.toLowerCase()}</span>
+            <strong>
+              {loading ? "—" : formatAggregateMeasure(metrics.medianPrice)}
+            </strong>
+          </div>
+          <div>
+            <span>Categories</span>
+            <strong>{loading ? "—" : metrics.categoryCount}</strong>
+          </div>
+        </section>
 
         <section className="grid">
           <article className="panel price-panel">
@@ -1503,13 +1348,21 @@ export default function App() {
             )}
           </article>
 
+        </section>
+
+        <DecisionBrief products={visibleProducts} source={source} loading={loading} />
+
+        {source === "webdata" && <HistoricalTrends />}
+        </div>
+
+        <div id="panel-records" role="tabpanel" aria-labelledby="tab-records" hidden={tab !== "records"}>
           <article className="panel inventory-panel">
             <div className="panel-head">
               <div>
                 <p>Catalog</p>
                 <h2>Catalog records</h2>
               </div>
-              <span>{visibleProducts.length} records</span>
+              <span>{visibleProducts.length} {visibleProducts.length === 1 ? "record" : "records"}</span>
             </div>
 
             <div className="table-wrap">
@@ -1531,14 +1384,14 @@ export default function App() {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={5}>Loading live products…</td>
+                      <td colSpan={5}>Loading records…</td>
                     </tr>
                   ) : visibleProducts.length === 0 ? (
                     <tr>
                       <td colSpan={5}>
                         <div className="empty-state">
-                          No matching records. Try resetting filters or
-                          searching another term.
+                          <span>No matching records. Try another search or clear the filters.</span>
+                          <button type="button" className="button" onClick={resetFilters}>Clear filters</button>
                         </div>
                       </td>
                     </tr>
@@ -1555,18 +1408,14 @@ export default function App() {
                               <div className="thumb">
                                 {p.image ? (
                                   <img
-                                    src={optimizedThumbnailUrl(p.image)}
+                                    src={p.image}
                                     alt=""
                                     loading="lazy"
                                     decoding="async"
                                     width={38}
                                     height={38}
                                     onError={(event) => {
-                                      const image = event.currentTarget;
-                                      if (image.dataset.fallback !== "true" && p.image) {
-                                        image.dataset.fallback = "true";
-                                        image.src = p.image;
-                                      }
+                                      event.currentTarget.style.visibility = "hidden";
                                     }}
                                   />
                                 ) : (
@@ -1574,7 +1423,11 @@ export default function App() {
                                 )}
                               </div>
                               <div>
-                                <strong>{p.name}</strong>
+                                {p.sourceUrl ? (
+                                  <a href={p.sourceUrl} target="_blank" rel="noreferrer" title={p.name}>{p.name}</a>
+                                ) : (
+                                  <strong title={p.name}>{p.name}</strong>
+                                )}
                                 <small>{p.brand}</small>
                               </div>
                             </div>
@@ -1617,6 +1470,7 @@ export default function App() {
                     <option value={8}>8</option>
                     <option value={16}>16</option>
                     <option value={24}>24</option>
+                    <option value={50}>50</option>
                   </select>
                 </label>
 
@@ -1662,9 +1516,120 @@ export default function App() {
               </div>
             )}
           </article>
+        </div>
+
+        <div id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" hidden={tab !== "compare"}>
+        <section className="advanced-analytics" aria-labelledby="advanced-analytics-title">
+          <div className="advanced-analytics-heading">
+            <div>
+              <p>Cross-provider intelligence</p>
+              <h2 id="advanced-analytics-title">Comparable benchmarks & outliers</h2>
+              <small>Only matching categories, metric types, and exact currencies or units are grouped. No FX or unit conversion is applied.</small>
+            </div>
+            <button type="button" onClick={() => void compareAllProviders()} disabled={comparisonLoading}>
+              {comparisonLoading ? "Comparing providers…" : "Compare all providers"}
+            </button>
+          </div>
+          {comparisonError && <p className="comparison-message" role="status">{comparisonError}</p>}
+          {comparisonProducts === null ? (
+            <p className="comparison-empty">Run a comparison to fetch the current query across the seven live API providers. The scraped web snapshot is excluded. Failed providers are excluded, not replaced with sample data.</p>
+          ) : (
+            <>
+              <div className="comparison-summary">
+                <span><b>{new Set(comparisonProducts.map((item) => item.source)).size}</b> providers returned data</span>
+                <span><b>{comparisonProducts.length}</b> records analyzed</span>
+                <span><b>{comparisonBenchmarks.length}</b> comparable groups</span>
+                <span><b>{comparisonOutliers.length}</b> IQR outlier flags</span>
+              </div>
+              {comparisonBenchmarks.length ? (
+                <div className="benchmark-table-wrap">
+                  <table className="benchmark-table">
+                    <thead><tr><th>Category</th><th>Metric</th><th>Currency / unit</th><th>Samples</th><th>Median</th><th>Rating data</th><th>Inventory data</th></tr></thead>
+                    <tbody>
+                      {comparisonBenchmarks.slice(0, 12).map((benchmark) => (
+                        <tr key={`${benchmark.category}-${benchmark.measurementKind}-${benchmark.dimension}`}>
+                          <td>{humanize(benchmark.category)}</td>
+                          <td>{benchmark.measurementKind.replace(/_/g, " ")}</td>
+                          <td>{benchmark.dimension}</td>
+                          <td>{benchmark.sampleCount}</td>
+                          <td>{benchmark.measurementKind === "publication_year"
+                            ? Math.round(benchmark.median)
+                            : benchmark.median.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                          <td>{benchmark.ratingCount}/{benchmark.sampleCount}</td>
+                          <td>{benchmark.availabilityCount}/{benchmark.sampleCount}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <p className="comparison-empty">No records shared an exact category, metric type, and currency/unit. Incompatible records remain separate.</p>}
+              {comparisonOutliers.length > 0 && (
+                <p className="outlier-note">Outlier review: {comparisonOutliers.slice(0, 5).map((flag) => `${comparisonProducts.find((item) => analyticsProductKey(item) === flag.key)?.name ?? flag.id} (${flag.direction}, ${flag.value.toLocaleString()})`).join(" · ")}. Flags use the 1.5×IQR rule and never remove records.</p>
+              )}
+            </>
+          )}
+          <SavedComparisonsPanel
+            products={comparisonProducts}
+            query={submitted}
+            limit={limit}
+            loading={comparisonLoading}
+            onLoad={(scenario: SavedComparisonScenario) => {
+              skipComparisonReset.current = true;
+              setComparisonProducts(restoreSavedComparisonProducts(scenario));
+              setSearch(scenario.query);
+              setSubmitted(scenario.query);
+              setLimit(scenario.limit);
+              setComparisonError("Loaded a saved snapshot. These records are historical and have not been refreshed.");
+            }}
+            onRun={(scenario: SavedComparisonScenario) => {
+              setSearch(scenario.query);
+              setSubmitted(scenario.query);
+              setLimit(scenario.limit);
+              void compareAllProviders(scenario.query, scenario.limit);
+            }}
+          />
         </section>
-      </div>
-    </main>
+
+        </div>
+
+        <div id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" hidden={tab !== "sources"}>
+      <section className="provider-health" aria-labelledby="provider-health-title">
+        <div className="provider-health-heading">
+          <div>
+            <p>Connection overview</p>
+            <h2 id="provider-health-title">Provider health</h2>
+          </div>
+          <span>In-memory session metrics</span>
+        </div>
+        <div className="provider-health-grid">
+          {ACTIVE_SOURCES.map((key) => {
+            const health = providerHealth[key];
+            const successRate = health.requests ? Math.round((health.successes / health.requests) * 100) : null;
+            const statusLabel = health.status === "unknown" ? "Not checked" : health.status[0].toUpperCase() + health.status.slice(1);
+            return (
+              <article className="provider-health-card" key={key}>
+                <div className="provider-health-card-top">
+                  <strong>{sources[key].label}</strong>
+                  <span className={`health-status ${health.status}`}><i />{statusLabel}</span>
+                </div>
+                <div className="provider-health-stats">
+                  <span><b>{health.lastLatencyMs === null ? "—" : `${health.lastLatencyMs} ms`}</b>Last response</span>
+                  <span><b>{successRate === null ? "—" : `${successRate}%`}</b>Success rate</span>
+                  <span><b>{health.lastSuccessAt === null ? "—" : new Date(health.lastSuccessAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b>Last success</span>
+                </div>
+                {health.lastError && <p className="provider-health-error" title={health.lastError}>{health.lastError}</p>}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+        </div>
+      </main>
+
+      <footer className="footer">
+        Figures describe only the records each source returned, not a whole market. <a href="https://github.com/ouahiba99/bi-dashboard" target="_blank" rel="noreferrer">Source code</a>
+      </footer>
+    </div>
   );
 }
-

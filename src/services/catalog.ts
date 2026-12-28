@@ -166,14 +166,14 @@ export const sources = {
 } as const;
 
 export const sourceTaxonomy: Record<Source, { categories: string[]; tags: string[] }> = {
-  dummy: { categories: ["smartphones", "laptops", "fragrances", "skincare", "groceries", "home-decoration", "furniture", "tops", "womens-dresses", "womens-shoes", "mens-shirts", "mens-shoes", "mens-watches", "womens-watches", "womens-bags", "womens-jewellery", "sunglasses", "automotive", "motorcycle", "lighting"], tags: ["apple", "samsung", "laptop", "phone", "beauty", "food", "fashion", "furniture", "electronics", "accessories"] },
+  dummy: { categories: ["beauty", "fragrances", "furniture", "groceries", "home-decoration", "kitchen-accessories", "laptops", "mens-shirts", "mens-shoes", "mens-watches", "mobile-accessories", "motorcycle", "skin-care", "smartphones", "sports-accessories", "sunglasses", "tablets", "tops", "vehicle", "womens-bags", "womens-dresses", "womens-jewellery", "womens-shoes", "womens-watches"], tags: ["apple", "samsung", "laptop", "phone", "beauty", "food", "fashion", "furniture", "electronics", "accessories"] },
   fake: { categories: ["electronics", "jewelery", "men's clothing", "women's clothing"], tags: ["men", "women", "clothing", "electronics", "jewelry", "jewelery", "accessories", "bags", "shirts", "jackets"] },
   mercadolibre: { categories: ["Smartphones", "Computers", "Electronics", "Fashion", "Home", "Sports", "Vehicles", "Books", "Toys"], tags: ["new", "used", "free-shipping", "seller", "official-store", "discounted"] },
   platzi: { categories: ["Clothes", "Electronics", "Furniture", "Shoes", "Miscellaneous"], tags: ["clothes", "electronics", "furniture", "shoes", "sale"] },
   openlibrary: { categories: ["Fiction", "Science fiction", "Fantasy", "Biography", "History", "Computer programming", "Romance", "Mystery", "Poetry", "Philosophy", "Self-help"], tags: ["classic", "children", "nonfiction", "education", "science", "biography", "history", "novel", "poetry", "technology"] },
   openfood: { categories: ["Beverages", "Breakfast cereals", "Bread", "Cheeses", "Chocolate", "Dairy", "Desserts", "Fruits", "Pasta", "Snacks", "Soups", "Vegetables"], tags: ["organic", "vegan", "vegetarian", "gluten-free", "dairy-free", "fair-trade", "no-added-sugar", "high-protein", "nut-free"] },
   coingecko: { categories: ["Layer 1", "DeFi", "Meme", "Stablecoins", "NFT", "Exchange", "Gaming", "Privacy"], tags: ["crypto", "token", "coin", "blockchain", "defi", "stablecoin", "meme", "nft"] },
-  makeup: { categories: ["Lipstick", "Foundation", "Eyeliners", "Mascara", "Blush", "Eyeshadow", "Bronzer", "Eyeliner"], tags: ["maybelline", "l'oreal", "revlon", "nyx", "organic", "natural", "vegan", "gluten-free", "cruelty-free"] },
+  makeup: { categories: ["Lipstick", "Foundation", "Mascara", "Blush", "Eyeshadow", "Bronzer", "Eyeliner"], tags: ["maybelline", "l'oreal", "revlon", "nyx", "organic", "natural", "vegan", "gluten-free", "cruelty-free"] },
   webdata: { categories: [], tags: [] },
 };
 
@@ -412,13 +412,20 @@ export function normalizeCatalog(source: Source, records: Product[]): Product[] 
 
 const adapters: Record<Source, (query: string, options: FetchOptions) => Promise<Product[]>> = {
   dummy: async (query, options) => {
-    const category = options.category !== "All categories"
-      ? `/category/${encodeURIComponent(options.category)}`
-      : query.trim() ? "/search" : "";
-    const params = category === "/search"
-      ? `?q=${encodeURIComponent(query)}&limit=${options.limit}&sortBy=rating&order=desc`
-      : `?limit=${options.limit}&sortBy=rating&order=desc`;
-    const data = await fetchJsonWithTimeout(`https://dummyjson.com/products${category}${params}`, options.signal);
+    const needle = query.trim().toLowerCase();
+    const inCategory = options.category !== "All categories";
+    // The category endpoint has no search parameter, so fetch the whole category and filter locally.
+    const url = inCategory
+      ? `https://dummyjson.com/products/category/${encodeURIComponent(options.category)}?limit=0&sortBy=rating&order=desc`
+      : needle
+        ? `https://dummyjson.com/products/search?q=${encodeURIComponent(query.trim())}&limit=${options.limit}&sortBy=rating&order=desc`
+        : `https://dummyjson.com/products?limit=${options.limit}&sortBy=rating&order=desc`;
+    const data = await fetchJsonWithTimeout(url, options.signal);
+    if (inCategory && needle) {
+      data.products = (data.products ?? []).filter((p: any) =>
+        `${p.title ?? ""} ${p.brand ?? ""} ${p.category ?? ""} ${p.description ?? ""} ${(p.tags ?? []).join(" ")}`.toLowerCase().includes(needle));
+    }
+    data.products = (data.products ?? []).slice(0, options.limit);
     return (data.products ?? []).map((p: any) => ({ id: p.id, name: p.title, brand: p.brand || "Unbranded", category: p.category, tags: [...new Set([p.category, p.brand, ...(p.tags ?? [])].filter(Boolean).map((tag: string) => tag.toLowerCase()))], price: optionalNumber(p.price), rating: optionalNumber(p.rating), stock: optionalNumber(p.stock), reviews: Array.isArray(p.reviews) ? p.reviews.length : optionalNumber(p.reviews), discount: optionalNumber(p.discountPercentage), image: p.thumbnail, sourceUrl: `https://dummyjson.com/products/${p.id}` }));
   },
   fake: async (query, options) => {
@@ -432,27 +439,27 @@ const adapters: Record<Source, (query: string, options: FetchOptions) => Promise
     return (data.results ?? []).map((p: any) => ({ id: String(p.id), name: p.title, brand: mercadoLibreBrand(p.attributes), category: mercadoCategory(p.domain_id, p.title), tags: [...new Set([p.category_id, p.domain_id?.replace(/^MLB-/, ""), p.attributes?.[0]?.value_name, p.condition, p.shipping?.free_shipping ? "free-shipping" : null].filter(Boolean).map((tag: string) => tag.toLowerCase().replace(/[_-]+/g, " ").trim()))], price: optionalNumber(p.price), rating: null, stock: optionalNumber(p.available_quantity), reviews: null, salesCount: optionalNumber(p.sold_quantity), discount: p.original_price && p.price ? ((Number(p.original_price) - Number(p.price)) / Number(p.original_price)) * 100 : null, image: p.thumbnail, sourceUrl: p.permalink ?? null })).filter((p: Product) => options.category === "All categories" || p.category === options.category);
   },
   platzi: async (query, options) => {
-    const data = await fetchJsonWithTimeout(`https://api.escuelajs.co/api/v1/products?offset=0&limit=${options.limit}`, options.signal);
+    const data = await fetchJsonWithTimeout(`https://api.escuelajs.co/api/v1/products?offset=0&limit=200`, options.signal);
     const needle = query.trim().toLowerCase();
-    return (data as any[]).filter((p) => (!needle || `${p.title} ${p.category?.name} ${p.description}`.toLowerCase().includes(needle)) && (options.category === "All categories" || p.category?.name === options.category)).map((p) => ({ id: Number(p.id) || 0, name: p.title || "Unnamed product", brand: p.category?.name || "Marketplace seller", category: p.category?.name || "Miscellaneous", tags: [p.category?.name, "marketplace", "escuelajs"].filter(Boolean).map((tag: string) => tag.toLowerCase()), price: optionalNumber(p.price), rating: null, stock: null, reviews: null, discount: null, image: p.images?.find((image: string) => /^https?:/.test(image)) || p.category?.image, sourceUrl: `https://api.escuelajs.co/api/v1/products/${p.id}` }));
+    return (data as any[]).filter((p) => (!needle || `${p.title} ${p.category?.name} ${p.description}`.toLowerCase().includes(needle)) && (options.category === "All categories" || p.category?.name === options.category)).slice(0, options.limit).map((p) => ({ id: Number(p.id) || 0, name: p.title || "Unnamed product", brand: p.category?.name || "Marketplace seller", category: p.category?.name || "Miscellaneous", tags: [p.category?.name, "marketplace", "escuelajs"].filter(Boolean).map((tag: string) => tag.toLowerCase()), price: optionalNumber(p.price), rating: null, stock: null, reviews: null, discount: null, image: p.images?.find((image: string) => /^https?:/.test(image)) || p.category?.image, sourceUrl: `https://api.escuelajs.co/api/v1/products/${p.id}` }));
   },
   coingecko: async (query, options) => {
     const categoryMap: Record<string, string> = { "Layer 1": "layer-1", "DeFi": "decentralized-finance-defi", "Meme": "meme-token", "Stablecoins": "stablecoins", "NFT": "non-fungible-tokens-nft", "Exchange": "exchange-based-tokens", "Gaming": "gaming", "Privacy": "privacy-coins" };
     const category = categoryMap[options.category] ? `&category=${categoryMap[options.category]}` : "";
-    const data = await fetchJsonWithTimeout(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=${options.limit}&page=1&sparkline=false${category}`, options.signal);
+    const data = await fetchJsonWithTimeout(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=${query.trim() ? 250 : options.limit}&page=1&sparkline=false${category}`, options.signal);
     const needle = query.trim().toLowerCase();
-    return (data as any[]).filter((p) => !needle || `${p.name} ${p.symbol}`.toLowerCase().includes(needle)).map((p) => ({ id: String(p.id), name: p.name, brand: p.symbol?.toUpperCase() || "Crypto", category: options.category === "All categories" ? "Crypto Assets" : options.category, tags: [p.symbol?.toLowerCase(), "crypto", "token", "blockchain"].filter(Boolean), price: optionalNumber(p.current_price), rating: null, stock: null, reviews: null, marketCap: optionalNumber(p.market_cap), marketVolume: optionalNumber(p.total_volume), circulatingSupply: optionalNumber(p.circulating_supply), discount: null, image: p.image, sourceUrl: "https://www.coingecko.com/en/coins/" + p.id }));
+    return (data as any[]).filter((p) => !needle || `${p.name} ${p.symbol}`.toLowerCase().includes(needle)).slice(0, options.limit).map((p) => ({ id: String(p.id), name: p.name, brand: p.symbol?.toUpperCase() || "Crypto", category: options.category === "All categories" ? "Crypto Assets" : options.category, tags: [p.symbol?.toLowerCase(), "crypto", "token", "blockchain"].filter(Boolean), price: optionalNumber(p.current_price), rating: null, stock: null, reviews: null, marketCap: optionalNumber(p.market_cap), marketVolume: optionalNumber(p.total_volume), circulatingSupply: optionalNumber(p.circulating_supply), discount: null, image: p.image, sourceUrl: "https://www.coingecko.com/en/coins/" + p.id }));
   },
   makeup: async (query, options) => {
     const makeupCategoryMap: Record<string, string> = { Lipstick: "lipstick", Foundation: "foundation", Eyeliners: "eyeliner", Mascara: "mascara", Blush: "blush", Eyeshadow: "eyeshadow", Bronzer: "bronzer", Eyeliner: "eyeliner" };
     const category = options.category !== "All categories" && makeupCategoryMap[options.category] ? `&product_type=${encodeURIComponent(makeupCategoryMap[options.category])}` : "";
-    const data = await fetchJsonWithTimeout(`https://makeup-api.herokuapp.com/api/v1/products.json?${category.replace(/^&/, "")}`, options.signal);
+    const data = await fetchJsonWithTimeout(`https://makeup-api.herokuapp.com/api/v1/products.json?${category.replace(/^&/, "")}`, options.signal, 20_000, 1);
     const needle = query.trim().toLowerCase();
-    return (data as any[]).filter((p) => !needle || `${p.name} ${p.brand} ${p.product_type}`.toLowerCase().includes(needle)).slice(0, options.limit).map((p, i) => ({ id: Number(p.id) || i + 1, name: p.name || "Unnamed beauty product", brand: p.brand || "Unknown brand", category: humanize(p.product_type || "Beauty"), tags: [p.brand, p.category, p.product_type, ...(p.tag_list ?? [])].filter(Boolean).map((tag: string) => String(tag).toLowerCase()), price: optionalNumber(p.price), rating: optionalNumber(p.rating), stock: null, reviews: null, discount: null, image: p.image_link, sourceUrl: p.product_link ?? null }));
+    return (data as any[]).filter((p) => !needle || `${p.name} ${p.brand} ${p.product_type}`.toLowerCase().includes(needle)).slice(0, options.limit).map((p, i) => ({ id: Number(p.id) || `beauty-${i + 1}`, name: p.name || "Unnamed beauty product", brand: p.brand || "Unknown brand", category: options.category !== "All categories" ? options.category : humanize(p.product_type || "Beauty"), tags: [p.brand, p.category, p.product_type, ...(p.tag_list ?? [])].filter(Boolean).map((tag: string) => String(tag).toLowerCase()), price: optionalNumber(p.price) || null, rating: optionalNumber(p.rating), stock: null, reviews: null, discount: null, image: p.api_featured_image ? String(p.api_featured_image).replace(/^\/\//, "https://") : p.image_link, sourceUrl: p.product_link ?? null }));
   },
   openlibrary: async (query, options) => {
     const subject = options.category !== "All categories" ? `&subject=${encodeURIComponent(options.category)}` : "";
-    const data = await fetchJsonWithTimeout(`https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${options.limit}${subject}&fields=key,title,author_name,first_publish_year,ratings_average,ratings_count,cover_i,subject`, options.signal);
+    const data = await fetchJsonWithTimeout(`https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${options.limit}${subject}&fields=key,title,author_name,first_publish_year,ratings_average,ratings_count,cover_i,subject`, options.signal, 15_000, 1);
     const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 1);
     return (data.docs ?? [])
       .filter((p: any) => {
@@ -460,13 +467,13 @@ const adapters: Record<Source, (query: string, options: FetchOptions) => Promise
         const haystack = `${p.title ?? ""} ${p.author_name?.join(" ") ?? ""} ${p.subject?.join(" ") ?? ""}`.toLowerCase();
         return terms.every((term: string) => haystack.includes(term));
       })
-      .map((p: any) => ({ id: String(p.key || `${p.title || "book"}:${p.author_name?.[0] || "unknown"}`), name: p.title || "Untitled", brand: p.author_name?.[0] || "Unknown author", category: humanize(p.subject?.[0] || "Books"), tags: (p.subject ?? []).slice(0, 8).map((tag: string) => tag.replace(/_/g, " ").toLowerCase()), price: null, publicationYear: optionalNumber(p.first_publish_year), rating: optionalNumber(p.ratings_average), stock: null, reviews: null, ratingCount: optionalNumber(p.ratings_count), discount: null, image: p.cover_i ? `https://covers.openlibrary.org/b/id/${p.cover_i}-M.jpg` : undefined, sourceUrl: p.key ? `https://openlibrary.org${p.key}` : null }))
+      .map((p: any) => ({ id: String(p.key || `${p.title || "book"}:${p.author_name?.[0] || "unknown"}`), name: p.title || "Untitled", brand: p.author_name?.[0] || "Unknown author", category: options.category !== "All categories" ? options.category : humanize(p.subject?.[0] || "Books"), tags: (p.subject ?? []).slice(0, 8).map((tag: string) => tag.replace(/_/g, " ").toLowerCase()), price: null, publicationYear: optionalNumber(p.first_publish_year), rating: optionalNumber(p.ratings_average), stock: null, reviews: null, ratingCount: optionalNumber(p.ratings_count), discount: null, image: p.cover_i ? `https://covers.openlibrary.org/b/id/${p.cover_i}-M.jpg` : undefined, sourceUrl: p.key ? `https://openlibrary.org${p.key}` : null }))
       .slice(0, options.limit);
   },
   openfood: async (query, options) => {
     const category = options.category !== "All categories" ? `&tagtype_0=categories&tag_contains_0=contains&tag_0=${encodeURIComponent(options.category)}` : "";
-    const data = await fetchJsonWithTimeout(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=${options.limit}${category}`, options.signal);
-    return (data.products ?? []).map((p: any, i: number) => { const nutritionGrade = normalizeNutritionGrade(p.nutriscore_grade); return { id: p.code ? Number(String(p.code).replace(/\D/g, "").slice(-8)) || i : i, name: p.product_name || p.generic_name || "Unnamed product", brand: p.brands || "Unknown brand", category: humanize((p.categories_tags ?? []).filter((tag: string) => /^en:/i.test(tag)).at(-1) || p.categories_tags?.[0] || p.categories || "Food"), tags: [...new Set([...(p.categories_tags ?? []), ...(p.labels_tags ?? [])].slice(0, 12).map((tag: string) => tag.replace(/^en:/, "").replace(/[_-]+/g, " ").toLowerCase()))], price: null, packageQuantity: p.product_quantity ? { value: Number.parseFloat(String(p.product_quantity).replace(",", ".")), unit: String(p.product_quantity).match(/[a-zA-Z]+/)?.[0] ?? null } : null, rating: null, stock: null, reviews: null, nutritionGrade, scanCount: optionalNumber(p.unique_scans_n), discount: null, image: p.image_small_url, sourceUrl: p.url ?? (p.code ? `https://world.openfoodfacts.org/product/${p.code}` : null) }; });
+    const data = await fetchJsonWithTimeout(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=${options.limit}${category}`, options.signal, 15_000, 1);
+    return (data.products ?? []).map((p: any, i: number) => { const nutritionGrade = normalizeNutritionGrade(p.nutriscore_grade); return { id: String(p.code || `${p.product_name ?? "product"}:${p.brands ?? ""}:${i}`), name: p.product_name || p.generic_name || "Unnamed product", brand: p.brands || "Unknown brand", category: options.category !== "All categories" ? options.category : humanize((p.categories_tags ?? []).filter((tag: string) => /^en:/i.test(tag)).at(-1) || p.categories_tags?.[0] || p.categories || "Food"), tags: [...new Set([...(p.categories_tags ?? []), ...(p.labels_tags ?? [])].slice(0, 12).map((tag: string) => tag.replace(/^en:/, "").replace(/[_-]+/g, " ").toLowerCase()))], price: null, packageQuantity: p.product_quantity ? { value: Number.parseFloat(String(p.product_quantity).replace(",", ".")), unit: String(p.product_quantity).match(/[a-zA-Z]+/)?.[0] ?? null } : null, rating: null, stock: null, reviews: null, nutritionGrade, scanCount: optionalNumber(p.unique_scans_n), discount: null, image: p.image_small_url, sourceUrl: p.url ?? (p.code ? `https://world.openfoodfacts.org/product/${p.code}` : null) }; });
   },
   webdata: async (query, options) => {
     const dataset = await fetchWebBooksDataset(options.signal);

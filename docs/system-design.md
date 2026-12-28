@@ -70,7 +70,7 @@ The app currently consumes the UI-facing Product type exported by src/services/c
 2. catalogCacheKey serializes those inputs as a structured tuple. Do not construct keys by joining unescaped user text with delimiters.
 3. A valid in-memory cache entry returns immediately with its original fetch timestamp.
 4. Otherwise fetchCatalog reuses an identical in-flight request when possible. Each caller is a consumer; cancelling one consumer must not cancel another consumer's work.
-5. The final consumer leaving aborts the underlying request. Provider requests have an eight-second per-attempt timeout and bounded retry for transient network/HTTP failures.
+5. The final consumer leaving aborts the underlying request. Provider requests have a per-attempt timeout (eight seconds by default, longer for Open Library, Open Food Facts and the Makeup API) and bounded retry for transient network/HTTP failures.
 6. Provider adapters map raw JSON into the UI-facing Product shape. normalizeCatalog rejects invalid core records, normalizes optional values, builds typed measurements, and deduplicates by provider-native ID.
 7. Successful normalized records are cached. The UI separately identifies live, cached, and offline-sample data.
 8. Pure analytics and UI selectors operate on normalized records. No component should infer missing provider fields as zero.

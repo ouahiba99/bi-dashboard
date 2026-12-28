@@ -1,6 +1,6 @@
 # BI Dashboard
 
-A responsive React and TypeScript dashboard for exploring and comparing live marketplace, book, food, beauty, and cryptocurrency catalog data across eight public APIs plus a scheduled web-scraped book catalog.
+A responsive React and TypeScript dashboard for exploring and comparing live marketplace, book, food, beauty, and cryptocurrency catalog data across seven public APIs plus a scheduled web-scraped book catalog.
 
 ## Architecture and contributor context
 
@@ -19,7 +19,7 @@ The dashboard is a multi-domain catalog intelligence workspace. It preserves pro
 ## Features
 
 ### Data Discovery
-- Eight live API sources plus one scheduled web-scraped source.
+- Seven live API sources plus one scheduled web-scraped source.
 - Search across supported catalogs.
 - Source-specific category and tag filtering.
 - Minimum-rating and result-count controls.
@@ -45,7 +45,7 @@ The dashboard is a multi-domain catalog intelligence workspace. It preserves pro
 - The metric definitions, grain, provenance rules and interpretation guardrails are documented in [`docs/analytics-model.md`](docs/analytics-model.md).
 
 ### Advanced Analytics & Comparisons
-- Opt-in comparison fetch across all eight providers for the current search.
+- Opt-in comparison fetch across all seven live providers for the current search.
 - Category benchmarks grouped only by exact category, measurement kind, and currency/unit.
 - Median benchmarks include sample counts and coverage counts for ratings and inventory data.
 - Inter-provider currency conversion and unit conversion are intentionally not inferred; USD, BRL, grams, kilograms, crypto prices, and other distinct measures remain separate.
@@ -84,12 +84,12 @@ The dashboard is a multi-domain catalog intelligence workspace. It preserves pro
 - Separate React and ECharts vendor chunks in production builds.
 - Deferred product-image loading with asynchronous image decoding.
 - Request deduplication with consumer-aware cancellation when searches or filters change.
-- Eight-second per-attempt API timeout covering both response headers and body parsing.
+- Eight-second default per-attempt API timeout (longer for slow providers) covering both response headers and body parsing.
 - Bounded exponential-backoff retries for transient network failures, timeouts, rate limits, and temporary server errors.
 - Provider `Retry-After` support for HTTP 429 and other retryable responses.
 - Immediate failure for permanent client errors and malformed JSON, avoiding pointless retry loops.
 - Response latency and cache-status indicators.
-- Provider health overview for all eight APIs, including Healthy / Degraded / Unavailable status, last response time, success rate, last successful request, and recent error details.
+- Provider health overview for all active sources, including Healthy / Degraded / Unavailable status, last response time, success rate, last successful request, and recent error details.
 - In-session provider metrics with automatic recovery after a successful request; cancelled requests are excluded.
 - Explicit live, cached, and offline-sample provenance with the last successful fetch or sample-load time.
 - Refresh and retry controls.
@@ -104,6 +104,7 @@ The dashboard is a multi-domain catalog intelligence workspace. It preserves pro
 - Optimized DummyJSON thumbnails fall back to their original image URL if the image optimization service fails.
 
 ### User Experience
+- Four focused views: Overview, Records, Compare and Sources.
 - Shareable dashboard views: source, applied search, category, tag, sort order, minimum rating, and result limit are encoded in a validated URL query string and restored when a link is opened.
 - Saved comparison snapshots and benchmark reports are kept in browser-local storage (up to ten of each); exported JSON reports are portable across browsers and devices.
 - Copy view link action for sharing reproducible catalog explorations without account storage or server-side state.
@@ -127,13 +128,12 @@ The dashboard is a multi-domain catalog intelligence workspace. It preserves pro
 
 ## Data Sources
 
-The dashboard integrates eight public APIs and one scheduled static web dataset:
+The dashboard integrates seven public APIs and one scheduled static web dataset:
 
 | Source | Data Domain | Supported Operations |
 |---|---|---|
 | DummyJSON | Marketplace products | Search, category, rating, and result limits |
 | Fake Store API | Retail products | Category and client-side search |
-| Mercado Libre | Latin American marketplace | Search and result limits |
 | EscuelaJS / Platzi | Marketplace products | Search, category, and result limits |
 | Open Library | Books | Search, subject, and result limits |
 | Open Food Facts | Food products | Search, category tags, and result limits |
@@ -142,6 +142,8 @@ The dashboard integrates eight public APIs and one scheduled static web dataset:
 | Web data | Books to Scrape (daily snapshot) | Category, title, price, rating, and stock filtering |
 
 Provider-native identifiers, categories, and attributes are normalized for shared navigation, while typed measurements and the provider capability registry preserve the meaning of each data source. See [data contracts](docs/data-contracts.md) and the [analytics model](docs/analytics-model.md) for identity, grain, metric definitions, and non-comparability rules.
+
+> **Mercado Libre is retired from the UI.** Its search API expects an OAuth access token, which a static site cannot keep secret. The adapter remains for saved snapshots; re-enabling it needs a server-side proxy (remove it from `RETIRED_SOURCES` once one exists).
 
 ## Getting Started
 
@@ -226,8 +228,7 @@ bi-dashboard/
 │   ├── services/
 │   │   ├── catalog.ts
 │   │   └── webBooks.ts
-│   ├── styles.css
-│   └── experience.css
+│   └── styles.css
 ├── scraper/
 │   ├── adapters/booksToScrape.ts
 │   ├── crawl.ts
@@ -271,7 +272,6 @@ flowchart TD
 
     A --> D[DummyJSON]
     A --> F[Fake Store API]
-    A --> M[Mercado Libre]
     A --> P[EscuelaJS / Platzi]
     A --> O[Open Library]
     A --> N[Open Food Facts]
@@ -280,7 +280,6 @@ flowchart TD
 
     D --> NORM[Normalization Layer]
     F --> NORM
-    M --> NORM
     P --> NORM
     O --> NORM
     N --> NORM

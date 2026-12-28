@@ -12,6 +12,13 @@ export const DASHBOARD_SOURCES = [
   "webdata",
 ] as const satisfies readonly Source[];
 
+/**
+ * Providers that can no longer be queried from a static site. Their adapters and
+ * saved data stay readable, but they are not offered in the UI or in comparisons.
+ */
+export const RETIRED_SOURCES: readonly Source[] = ["mercadolibre"];
+export const ACTIVE_SOURCES: readonly Source[] = DASHBOARD_SOURCES.filter((source) => !RETIRED_SOURCES.includes(source));
+
 export const DEFAULT_QUERY_BY_SOURCE: Record<Source, string> = {
   dummy: "phone",
   fake: "",
@@ -88,6 +95,8 @@ function isRatingFilter(value: number): value is DashboardRatingFilter {
 export function parseDashboardView(search: string): DashboardViewState {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   const sourceValue = params.get("source");
+  // An old link to a retired provider opens the default view instead of an error state.
+  if (isSource(sourceValue) && RETIRED_SOURCES.includes(sourceValue)) return { ...DEFAULT_DASHBOARD_VIEW };
   const source = isSource(sourceValue) ? sourceValue : DEFAULT_DASHBOARD_VIEW.source;
 
   const limitValue = Number(params.get("limit"));
